@@ -35,7 +35,11 @@ function getOnlineUsers() {
 function loadData() {
   const fallback = {
     messages: [],
-    nicknames: { abdulnafi: "Abdul", nafia: "Nafia" }
+    nicknames: { abdulnafi: "Abdulnafi", nafia: "Nafia" },
+    viewerNicknames: {
+      abdul: { nafia: "abdul" },
+      nafia: { abdul: "nafi" }
+    }
   };
   try {
     if (!fs.existsSync(DATA_FILE)) {
@@ -46,7 +50,11 @@ function loadData() {
     const parsed = raw.trim() ? JSON.parse(raw) : fallback;
     return {
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
-      nicknames: { ...fallback.nicknames, ...(parsed.nicknames || {}) }
+      nicknames: { ...fallback.nicknames, ...(parsed.nicknames || {}) },
+      viewerNicknames: {
+        abdul: { ...fallback.viewerNicknames.abdul, ...(parsed.viewerNicknames?.abdul || {}) },
+        nafia: { ...fallback.viewerNicknames.nafia, ...(parsed.viewerNicknames?.nafia || {}) }
+      }
     };
   } catch (err) {
     console.error('loadData error:', err);
