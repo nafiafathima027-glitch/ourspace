@@ -261,7 +261,7 @@ nicknameBtn.addEventListener('click', () => {
   const partner = partnerUser || getPartnerKey(me);
 
   const nextNick = prompt(
-    `Header-la ${partner}-ku enna name kaattanum?`,
+    ` ${partner}`,
     getDisplayName(partner)
   );
   if (nextNick && nextNick.trim()) {
