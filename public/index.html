@@ -4,44 +4,50 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CHATIFY - Private Space</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-
-  <!-- Login Screen -->
-  <div id="loginScreen" class="glass-card">
-    <h1 class="logo">CHATIFY</h1>
-    <p class="subtitle">Login to Your Shared Privacy Space</p>
-    <input type="text" id="usernameInput" placeholder="Username" autocomplete="off" />
-    <input type="password" id="passwordInput" placeholder="Password" />
-    <button id="loginBtn">Login</button>
-    <p id="loginError" class="error-text"></p>
-    <small class="note">Closed, secure space. Re-login required on every visit.</small>
+  <div id="loginScreen" class="login-box">
+    <h2>CHATIFY</h2>
+    <form id="loginForm">
+      <input id="usernameInput" type="text" placeholder="Username" required autocomplete="off" />
+      <input id="passwordInput" type="password" placeholder="Password" required />
+      <button type="submit">Login</button>
+    </form>
+    <div id="loginError" class="error-text"></div>
   </div>
 
-  <!-- Chat Screen -->
-  <div id="chatScreen" class="chat-container hidden">
-    <div class="chat-header">
+  <div id="chatApp" class="chat-app hidden">
+    <header class="chat-header">
       <div>
-        <h2 id="partnerTitle">Partner</h2>
-        <span id="statusText" class="status">Offline</span>
+        <div id="partnerTitle" class="partner-name">Partner</div>
+        <div class="status-line">
+          <span id="statusDot" class="dot"></span>
+          <span id="statusText">Offline</span>
+        </div>
       </div>
       <div class="header-actions">
-        <button id="nicknameBtn" title="Change Nickname">Nickname</button>
-        <button id="clearBtn" title="Clear Chat">Clear</button>
-        <button id="logoutBtn" title="Logout">Logout</button>
+        <button id="nicknameBtn" type="button">Nickname</button>
+        <button id="clearBtn" type="button">Clear</button>
+        <button id="logoutBtn" type="button">Logout</button>
       </div>
+    </header>
+
+    <main id="messages" class="messages"></main>
+    <div id="typingBar" class="typing-bar"></div>
+
+    <div id="bannerBar" class="banner-bar hidden">
+      <span id="bannerText"></span>
+      <button id="cancelBannerBtn" type="button" title="Cancel">✕</button>
     </div>
 
-    <div id="messagesBox" class="messages-box"></div>
-
-    <form id="messageForm" class="input-area">
-      <input type="text" id="messageInput" placeholder="Type a message..." autocomplete="off" />
+    <form id="messageForm" class="composer">
+      <input id="messageInput" type="text" placeholder="Message..." autocomplete="off" />
       <button type="submit">Send</button>
     </form>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="script.js"></script>
+  <script src="/script.js"></script>
 </body>
 </html>
