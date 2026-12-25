@@ -1,4 +1,8 @@
-const socket = io();
+const socket = io({
+  reconnection: true,
+  reconnectionAttempts: Infinity,
+  reconnectionDelay: 1000
+});
 
 const loginScreen = document.getElementById('loginScreen');
 const chatApp = document.getElementById('chatApp');
@@ -33,8 +37,12 @@ let replyTarget = null;
 let editingMsgId = null;
 let typingTimer = null;
 
+function normalizeKey(name) {
+  return String(name || '').trim().toLowerCase();
+}
+
 function getPartnerKey(user) {
-  return user === 'nafia' ? 'abdulnafi' : 'nafia';
+  return normalizeKey(user) === 'nafia' ? 'abdulnafi' : 'nafia';
 }
 
 function updateHeader() {
@@ -43,7 +51,8 @@ function updateHeader() {
   const displayName = nicknames[partnerUser] || partnerUser;
   partnerTitle.textContent = displayName;
 
-  const isOnline = onlineUsers.includes(partnerUser);
+  const normalizedOnline = onlineUsers.map(normalizeKey);
+  const isOnline = normalizedOnline.includes(partnerUser);
   statusDot.classList.toggle('online', isOnline);
   statusText.textContent = isOnline ? 'Online' : 'Offline';
 }
@@ -51,7 +60,7 @@ function updateHeader() {
 function setReplyMode(msg) {
   editingMsgId = null;
   replyTarget = { id: msg.id, sender: msg.sender, text: msg.text };
-  const senderLabel = msg.sender === currentUser ? 'You' : (nicknames[msg.sender] || msg.sender);
+  const senderLabel = normalizeKey(msg.sender) === currentUser ? 'You' : (nicknames[normalizeKey(msg.sender)] || msg.sender);
   bannerText.textContent = `Replying to ${senderLabel}: "${msg.text}"`;
   bannerBar.classList.remove('hidden');
   messageInput.focus();
@@ -81,10 +90,11 @@ cancelBannerBtn.addEventListener('click', () => {
 
 function renderMessages() {
   messagesEl.innerHTML = '';
-  const lastMineIndex = [...messages].map(m => m.sender).lastIndexOf(currentUser);
+  const lastMineIndex = [...messages].map(m => normalizeKey(m.sender)).lastIndexOf(currentUser);
 
   messages.forEach((msg, idx) => {
-    const isMine = msg.sender === currentUser;
+    const senderKey = normalizeKey(msg.sender);
+    const isMine = senderKey === currentUser;
     const row = document.createElement('div');
     row.className = `msg-row ${isMine ? 'mine' : 'theirs'}`;
 
@@ -94,7 +104,8 @@ function renderMessages() {
     if (msg.replyTo) {
       const quote = document.createElement('div');
       quote.className = 'reply-quote';
-      const qSender = msg.replyTo.sender === currentUser ? 'You' : (nicknames[msg.replyTo.sender] || msg.replyTo.sender);
+      const qKey = normalizeKey(msg.replyTo.sender);
+      const qSender = qKey === currentUser ? 'You' : (nicknames[qKey] || msg.replyTo.sender);
       quote.innerHTML = `<div class="reply-sender">${escapeHtml(qSender)}</div><div>${escapeHtml(msg.replyTo.text)}</div>`;
       bubble.appendChild(quote);
     }
@@ -160,7 +171,7 @@ function escapeHtml(str) {
 
 function notifySeenIfVisible() {
   if (!currentUser || document.hidden) return;
-  const hasUnreadFromPartner = messages.some(m => m.sender !== currentUser && !m.seen);
+  const hasUnreadFromPartner = messages.some(m => normalizeKey(m.sender) !== currentUser && !m.seen);
   if (hasUnreadFromPartner) {
     socket.emit('markSeen', currentUser);
   }
@@ -185,12 +196,17 @@ loginForm.addEventListener('submit', async (e) => {
     return;
   }
 
-  currentUser = data.username;
-  sessionStorage.setItem('chat_user', currentUser);
+  currentUser = normalizeKey(data.username);
   loginScreen.classList.add('hidden');
   chatApp.classList.remove('hidden');
 
   socket.emit('join', currentUser);
+});
+
+socket.on('connect', () => {
+  if (currentUser) {
+    socket.emit('join', currentUser);
+  }
 });
 
 messageForm.addEventListener('submit', (e) => {
@@ -240,7 +256,6 @@ clearBtn.addEventListener('click', () => {
 });
 
 logoutBtn.addEventListener('click', () => {
-  sessionStorage.removeItem('chat_user');
   location.reload();
 });
 
@@ -274,8 +289,9 @@ socket.on('messageEdited', (updatedMsg) => {
 });
 
 socket.on('displayTyping', ({ user, isTyping }) => {
-  if (user === currentUser) return;
-  const label = nicknames[user] || user;
+  const key = normalizeKey(user);
+  if (key === currentUser) return;
+  const label = nicknames[key] || user;
   typingBar.textContent = isTyping ? `${label} is typing...` : '';
 });
 
