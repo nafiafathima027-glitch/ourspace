@@ -11,21 +11,43 @@ const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = path.join(__dirname, 'data.json');
 
-// Username & Password
 const USERS = {
-  "nafi": "anafi",
-  "abdul": "an143"
+  "abdulnafi": "an143",
+  "nafia": "1234"
 };
 
+// Track active sockets per user for accurate Online/Offline status
+const onlineSockets = new Map(); // username -> Set(socket.id)
+
+function formatISTTime() {
+  return new Date().toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+}
+
+function getOnlineUsers() {
+  return Array.from(onlineSockets.keys());
+}
+
 function loadData() {
-  const fallback = { messages: [], nicknames: { nafia: "Nafia", partner: "Partner" } };
+  const fallback = {
+    messages: [],
+    nicknames: { abdulnafi: "Abdulnafi", nafia: "Nafia" }
+  };
   try {
     if (!fs.existsSync(DATA_FILE)) {
       fs.writeFileSync(DATA_FILE, JSON.stringify(fallback, null, 2));
       return fallback;
     }
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    return raw.trim() ? JSON.parse(raw) : fallback;
+    const parsed = raw.trim() ? JSON.parse(raw) : fallback;
+    return {
+      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      nicknames: { ...fallback.nicknames, ...(parsed.nicknames || {}) }
+    };
   } catch (err) {
     console.error('loadData error:', err);
     return fallback;
@@ -42,9 +64,15 @@ function saveData(data) {
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
+
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  const publicIndex = path.join(__dirname, 'public', 'index.html');
+  const rootIndex = path.join(__dirname, 'index.html');
+  if (fs.existsSync(publicIndex)) return res.sendFile(publicIndex);
+  if (fs.existsSync(rootIndex)) return res.sendFile(rootIndex);
+  res.status(404).send('index.html missing');
 });
+
 app.post('/api/login', (req, res) => {
   const { username, password } = req.body;
   const userKey = (username || '').trim().toLowerCase();
@@ -58,52 +86,97 @@ io.on('connection', (socket) => {
   let currentUser = null;
 
   socket.on('join', (username) => {
-    currentUser = username;
-    socket.emit('initData', loadData());
-    socket.broadcast.emit('userStatus', { user: username, status: 'Online' });
+    const userKey = (username || '').trim().toLowerCase();
+    if (!USERS[userKey]) return;
+    currentUser = userKey;
+
+    if (!onlineSockets.has(userKey)) {
+      onlineSockets.set(userKey, new Set());
+    }
+    onlineSockets.get(userKey).add(socket.id);
+
+    const data = loadData();
+    socket.emit('initData', {
+      ...data,
+      onlineUsers: getOnlineUsers()
+    });
+
+    io.emit('onlineUsersUpdate', getOnlineUsers());
   });
 
   socket.on('sendMessage', (msg) => {
+    if (!currentUser || !msg || !msg.text || !msg.text.trim()) return;
     const data = loadData();
     const newMsg = {
-      id: Date.now().toString(),
-      sender: msg.sender,
-      text: msg.text,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      seen: false
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      sender: currentUser,
+      text: msg.text.trim(),
+      time: formatISTTime(),
+      seen: false,
+      edited: false,
+      replyTo: msg.replyTo ? {
+        id: msg.replyTo.id,
+        sender: msg.replyTo.sender,
+        text: msg.replyTo.text
+      } : null
     };
     data.messages.push(newMsg);
     saveData(data);
     io.emit('newMessage', newMsg);
   });
 
-  socket.on('typing', (data) => {
-    socket.broadcast.emit('displayTyping', data);
+  socket.on('editMessage', ({ id, newText }) => {
+    if (!currentUser || !id || !newText || !newText.trim()) return;
+    const data = loadData();
+    const target = data.messages.find(m => m.id === id && m.sender === currentUser);
+    if (!target) return;
+
+    target.text = newText.trim();
+    target.edited = true;
+    target.editedAt = formatISTTime();
+    saveData(data);
+    io.emit('messageEdited', target);
+  });
+
+  socket.on('typing', (isTyping) => {
+    if (!currentUser) return;
+    socket.broadcast.emit('displayTyping', {
+      user: currentUser,
+      isTyping: Boolean(isTyping)
+    });
   });
 
   socket.on('markSeen', (viewer) => {
+    const viewerKey = (viewer || currentUser || '').trim().toLowerCase();
+    if (!viewerKey) return;
     const data = loadData();
     let updated = false;
     data.messages.forEach(m => {
-      if (m.sender !== viewer && !m.seen) {
+      if (m.sender !== viewerKey && !m.seen) {
         m.seen = true;
         updated = true;
       }
     });
     if (updated) {
       saveData(data);
-      io.emit('messagesSeen', data.messages);
+      io.emit('messagesSeen', {
+        viewer: viewerKey,
+        messages: data.messages
+      });
     }
   });
 
   socket.on('updateNickname', ({ targetUser, newName }) => {
+    const targetKey = (targetUser || '').trim().toLowerCase();
+    if (!targetKey || !newName || !newName.trim()) return;
     const data = loadData();
-    data.nicknames[targetUser] = newName;
+    data.nicknames[targetKey] = newName.trim();
     saveData(data);
     io.emit('nicknameUpdated', data.nicknames);
   });
 
   socket.on('clearChat', () => {
+    if (!currentUser) return;
     const data = loadData();
     data.messages = [];
     saveData(data);
@@ -111,11 +184,20 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    if (currentUser) {
-      socket.broadcast.emit('userStatus', { user: currentUser, status: 'Offline' });
+    if (currentUser && onlineSockets.has(currentUser)) {
+      const set = onlineSockets.get(currentUser);
+      set.delete(socket.id);
+      if (set.size === 0) {
+        onlineSockets.delete(currentUser);
+      }
+      io.emit('onlineUsersUpdate', getOnlineUsers());
+      socket.broadcast.emit('displayTyping', { user: currentUser, isTyping: false });
     }
   });
 });
+
+process.on('uncaughtException', (err) => console.error('UNCAUGHT EXCEPTION:', err));
+process.on('unhandledRejection', (err) => console.error('UNHANDLED REJECTION:', err));
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`Chatify server running on port ${PORT}`);
