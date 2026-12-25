@@ -244,11 +244,24 @@ messageInput.addEventListener('input', () => {
 });
 
 nicknameBtn.addEventListener('click', () => {
-  if (!partnerUser) return;
-  const currentNick = nicknames[partnerUser] || partnerUser;
-  const nextNick = prompt('Enter nickname for partner:', currentNick);
-  if (nextNick && nextNick.trim()) {
-    socket.emit('updateNickname', { targetUser: partnerUser, newName: nextNick.trim() });
+  if (!currentUser) return;
+  const me = normalizeKey(currentUser);
+  const partner = partnerUser || getPartnerKey(me);
+
+  const choice = prompt(
+    `Yaaru nickname maathanum?\n1 - My Nickname (${nicknames[me] || me})\n2 - Partner Nickname (${nicknames[partner] || partner})\n\nEnter 1 or 2:`
+  );
+
+  if (choice === '1') {
+    const newMyNick = prompt('Enter your new nickname:', nicknames[me] || me);
+    if (newMyNick && newMyNick.trim()) {
+      socket.emit('updateNickname', { targetUser: me, newName: newMyNick.trim() });
+    }
+  } else if (choice === '2') {
+    const newPartnerNick = prompt('Enter partner new nickname:', nicknames[partner] || partner);
+    if (newPartnerNick && newPartnerNick.trim()) {
+      socket.emit('updateNickname', { targetUser: partner, newName: newPartnerNick.trim() });
+    }
   }
 });
 
