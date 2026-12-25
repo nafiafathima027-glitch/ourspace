@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CHATIFY - Private Space</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Login Screen -->
+  <div id="loginScreen" class="glass-card">
+    <h1 class="logo">CHATIFY</h1>
+    <p class="subtitle">Login to Your Shared Privacy Space</p>
+    <input type="text" id="usernameInput" placeholder="Username" autocomplete="off" />
+    <input type="password" id="passwordInput" placeholder="Password" />
+    <button id="loginBtn">Login</button>
+    <p id="loginError" class="error-text"></p>
+    <small class="note">Closed, secure space. Re-login required on every visit.</small>
+  </div>
+
+  <!-- Chat Screen -->
+  <div id="chatScreen" class="chat-container hidden">
+    <div class="chat-header">
+      <div>
+        <h2 id="partnerTitle">Partner</h2>
+        <span id="statusText" class="status">Offline</span>
+      </div>
+      <div class="header-actions">
+        <button id="nicknameBtn" title="Change Nickname">Nickname</button>
+        <button id="clearBtn" title="Clear Chat">Clear</button>
+        <button id="logoutBtn" title="Logout">Logout</button>
+      </div>
+    </div>
+
+    <div id="messagesBox" class="messages-box"></div>
+
+    <form id="messageForm" class="input-area">
+      <input type="text" id="messageInput" placeholder="Type a message..." autocomplete="off" />
+      <button type="submit">Send</button>
+    </form>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
