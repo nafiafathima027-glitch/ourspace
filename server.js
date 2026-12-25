@@ -12,8 +12,8 @@ const PORT = process.env.PORT || 3000;
 const DATA_FILE = path.join(__dirname, 'data.json');
 
 const USERS = {
-  "abdulnafi": "an143",
-  "nafia": "1234"
+  "nafi": "anafi",
+  "abdul": "an143"
 };
 
 // Track active sockets per user for accurate Online/Offline status
