@@ -174,14 +174,19 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('updateNickname', ({ targetUser, newName }) => {
-    const targetKey = (targetUser || '').trim().toLowerCase();
-    if (!targetKey || !newName || !newName.trim()) return;
-    const data = loadData();
-    data.nicknames[targetKey] = newName.trim();
-    saveData(data);
-    io.emit('nicknameUpdated', data.nicknames);
-  });
+  socket.on('updateNickname', ({ viewer, targetUser, newName }) => {
+  const viewerKey = (viewer || currentUser || '').trim().toLowerCase();
+  const targetKey = (targetUser || '').trim().toLowerCase();
+  if (!viewerKey || !targetKey || !newName || !newName.trim()) return;
+
+  const data = loadData();
+  data.viewerNicknames = data.viewerNicknames || {};
+  data.viewerNicknames[viewerKey] = data.viewerNicknames[viewerKey] || {};
+  data.viewerNicknames[viewerKey][targetKey] = newName.trim();
+  saveData(data);
+
+  io.emit('viewerNicknamesUpdated', data.viewerNicknames);
+});
 
   socket.on('clearChat', () => {
     if (!currentUser) return;
