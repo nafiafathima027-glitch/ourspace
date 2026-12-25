@@ -13,8 +13,8 @@ const DATA_FILE = path.join(__dirname, 'data.json');
 
 // Username & Password
 const USERS = {
-  "Nafi": "anafi",
-  "Abdul": "an143"
+  "nafi": "anafi",
+  "abdul": "an143"
 };
 
 function loadData() {
