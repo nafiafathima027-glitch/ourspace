@@ -35,7 +35,7 @@ function getOnlineUsers() {
 function loadData() {
   const fallback = {
     messages: [],
-    nicknames: { abdulnafi: "Abdulnafi", nafia: "Nafia" }
+    nicknames: { abdul: "Abdul", nafia: "Nafia" }
   };
   try {
     if (!fs.existsSync(DATA_FILE)) {
