@@ -32,6 +32,7 @@ let currentUser = null;
 let partnerUser = null;
 let messages = [];
 let nicknames = {};
+let viewerNicknames = {};
 let onlineUsers = [];
 let replyTarget = null;
 let editingMsgId = null;
@@ -42,8 +43,15 @@ function normalizeKey(name) {
 }
 
 function getPartnerKey(user) {
-  return normalizeKey(user) === 'nafia' ? 'abdulnafi' : 'nafia';
+  return normalizeKey(user) === 'nafia' ? 'abdul' : 'nafia';
 }
+
+function getDisplayName(userKey) {
+  const key = normalizeKey(userKey);
+  const myMap = viewerNicknames[currentUser] || {};
+  return myMap[key] || nicknames[key] || key;
+}
+
 function updateHeader() {
   if (!currentUser) return;
   const me = normalizeKey(currentUser);
@@ -52,7 +60,7 @@ function updateHeader() {
   const otherOnline = normalizedOnline.find(u => u !== me);
   partnerUser = otherOnline || getPartnerKey(me);
 
-  const displayName = nicknames[partnerUser] || partnerUser || 'Partner';
+  const displayName = getDisplayName(partnerUser) || 'Partner';
   partnerTitle.textContent = displayName;
 
   const isOnline = Boolean(otherOnline);
@@ -63,7 +71,8 @@ function updateHeader() {
 function setReplyMode(msg) {
   editingMsgId = null;
   replyTarget = { id: msg.id, sender: msg.sender, text: msg.text };
-  const senderLabel = normalizeKey(msg.sender) === currentUser ? 'You' : (nicknames[normalizeKey(msg.sender)] || msg.sender);
+  const senderKey = normalizeKey(msg.sender);
+  const senderLabel = senderKey === currentUser ? 'You' : getDisplayName(senderKey);
   bannerText.textContent = `Replying to ${senderLabel}: "${msg.text}"`;
   bannerBar.classList.remove('hidden');
   messageInput.focus();
@@ -91,6 +100,14 @@ cancelBannerBtn.addEventListener('click', () => {
   if (wasEditing) messageInput.value = '';
 });
 
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function renderMessages() {
   messagesEl.innerHTML = '';
   const lastMineIndex = [...messages].map(m => normalizeKey(m.sender)).lastIndexOf(currentUser);
@@ -108,7 +125,7 @@ function renderMessages() {
       const quote = document.createElement('div');
       quote.className = 'reply-quote';
       const qKey = normalizeKey(msg.replyTo.sender);
-      const qSender = qKey === currentUser ? 'You' : (nicknames[qKey] || msg.replyTo.sender);
+      const qSender = qKey === currentUser ? 'You' : getDisplayName(qKey);
       quote.innerHTML = `<div class="reply-sender">${escapeHtml(qSender)}</div><div>${escapeHtml(msg.replyTo.text)}</div>`;
       bubble.appendChild(quote);
     }
@@ -123,11 +140,13 @@ function renderMessages() {
     const meta = document.createElement('div');
     meta.className = 'msg-meta';
     meta.textContent = msg.time || '';
+
     if (msg.edited) {
       const ed = document.createElement('span');
       ed.textContent = '(edited)';
       meta.appendChild(ed);
     }
+
     if (isMine) {
       const seenSpan = document.createElement('span');
       seenSpan.className = msg.seen ? 'seen-label' : '';
@@ -138,6 +157,7 @@ function renderMessages() {
       }
       meta.appendChild(seenSpan);
     }
+
     row.appendChild(meta);
 
     const actions = document.createElement('div');
@@ -162,14 +182,6 @@ function renderMessages() {
   });
 
   messagesEl.scrollTop = messagesEl.scrollHeight;
-}
-
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function notifySeenIfVisible() {
@@ -248,20 +260,16 @@ nicknameBtn.addEventListener('click', () => {
   const me = normalizeKey(currentUser);
   const partner = partnerUser || getPartnerKey(me);
 
-  const choice = prompt(
-    '\n1 - My Nickname (${nicknames[me] || me})\n2 - Partner Nickname (${nicknames[partner] || partner})\n\nEnter 1 or 2:`
+  const nextNick = prompt(
+    `Header-la ${partner}-ku enna name kaattanum?`,
+    getDisplayName(partner)
   );
-
-  if (choice === '1') {
-    const newMyNick = prompt('Enter your new nickname:', nicknames[me] || me);
-    if (newMyNick && newMyNick.trim()) {
-      socket.emit('updateNickname', { targetUser: me, newName: newMyNick.trim() });
-    }
-  } else if (choice === '2') {
-    const newPartnerNick = prompt('Enter partner new nickname:', nicknames[partner] || partner);
-    if (newPartnerNick && newPartnerNick.trim()) {
-      socket.emit('updateNickname', { targetUser: partner, newName: newPartnerNick.trim() });
-    }
+  if (nextNick && nextNick.trim()) {
+    socket.emit('updateNickname', {
+      viewer: me,
+      targetUser: partner,
+      newName: nextNick.trim()
+    });
   }
 });
 
@@ -282,6 +290,7 @@ window.addEventListener('focus', notifySeenIfVisible);
 socket.on('initData', (data) => {
   messages = data.messages || [];
   nicknames = data.nicknames || {};
+  viewerNicknames = data.viewerNicknames || {};
   onlineUsers = data.onlineUsers || [];
   updateHeader();
   renderMessages();
@@ -307,7 +316,7 @@ socket.on('messageEdited', (updatedMsg) => {
 socket.on('displayTyping', ({ user, isTyping }) => {
   const key = normalizeKey(user);
   if (key === currentUser) return;
-  const label = nicknames[key] || user;
+  const label = getDisplayName(key);
   typingBar.textContent = isTyping ? `${label} is typing...` : '';
 });
 
@@ -318,6 +327,12 @@ socket.on('messagesSeen', (payload) => {
 
 socket.on('nicknameUpdated', (updated) => {
   nicknames = updated || {};
+  updateHeader();
+  renderMessages();
+});
+
+socket.on('viewerNicknamesUpdated', (updated) => {
+  viewerNicknames = updated || {};
   updateHeader();
   renderMessages();
 });
