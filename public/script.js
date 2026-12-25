@@ -1,20 +1,22 @@
 const socket = io();
 
-let currentUser = null;
-let partnerUser = null;
-let nicknames = {};
-let typingTimeout;
-
 const loginScreen = document.getElementById('loginScreen');
-const chatScreen = document.getElementById('chatScreen');
+const chatApp = document.getElementById('chatApp');
+const loginForm = document.getElementById('loginForm');
 const usernameInput = document.getElementById('usernameInput');
 const passwordInput = document.getElementById('passwordInput');
-const loginBtn = document.getElementById('loginBtn');
 const loginError = document.getElementById('loginError');
 
 const partnerTitle = document.getElementById('partnerTitle');
+const statusDot = document.getElementById('statusDot');
 const statusText = document.getElementById('statusText');
-const messagesBox = document.getElementById('messagesBox');
+const messagesEl = document.getElementById('messages');
+const typingBar = document.getElementById('typingBar');
+
+const bannerBar = document.getElementById('bannerBar');
+const bannerText = document.getElementById('bannerText');
+const cancelBannerBtn = document.getElementById('cancelBannerBtn');
+
 const messageForm = document.getElementById('messageForm');
 const messageInput = document.getElementById('messageInput');
 
@@ -22,141 +24,273 @@ const nicknameBtn = document.getElementById('nicknameBtn');
 const clearBtn = document.getElementById('clearBtn');
 const logoutBtn = document.getElementById('logoutBtn');
 
-// Login Submit
-loginBtn.addEventListener('click', async () => {
-  const username = usernameInput.value.trim();
-  const password = passwordInput.value;
+let currentUser = null;
+let partnerUser = null;
+let messages = [];
+let nicknames = {};
+let onlineUsers = [];
+let replyTarget = null;
+let editingMsgId = null;
+let typingTimer = null;
+
+function getPartnerKey(user) {
+  return user === 'nafia' ? 'abdulnafi' : 'nafia';
+}
+
+function updateHeader() {
+  if (!currentUser) return;
+  partnerUser = getPartnerKey(currentUser);
+  const displayName = nicknames[partnerUser] || partnerUser;
+  partnerTitle.textContent = displayName;
+
+  const isOnline = onlineUsers.includes(partnerUser);
+  statusDot.classList.toggle('online', isOnline);
+  statusText.textContent = isOnline ? 'Online' : 'Offline';
+}
+
+function setReplyMode(msg) {
+  editingMsgId = null;
+  replyTarget = { id: msg.id, sender: msg.sender, text: msg.text };
+  const senderLabel = msg.sender === currentUser ? 'You' : (nicknames[msg.sender] || msg.sender);
+  bannerText.textContent = `Replying to ${senderLabel}: "${msg.text}"`;
+  bannerBar.classList.remove('hidden');
+  messageInput.focus();
+}
+
+function setEditMode(msg) {
+  replyTarget = null;
+  editingMsgId = msg.id;
+  bannerText.textContent = `Editing message: "${msg.text}"`;
+  bannerBar.classList.remove('hidden');
+  messageInput.value = msg.text;
+  messageInput.focus();
+}
+
+function clearBanner() {
+  replyTarget = null;
+  editingMsgId = null;
+  bannerBar.classList.add('hidden');
+  bannerText.textContent = '';
+}
+
+cancelBannerBtn.addEventListener('click', () => {
+  const wasEditing = Boolean(editingMsgId);
+  clearBanner();
+  if (wasEditing) messageInput.value = '';
+});
+
+function renderMessages() {
+  messagesEl.innerHTML = '';
+  const lastMineIndex = [...messages].map(m => m.sender).lastIndexOf(currentUser);
+
+  messages.forEach((msg, idx) => {
+    const isMine = msg.sender === currentUser;
+    const row = document.createElement('div');
+    row.className = `msg-row ${isMine ? 'mine' : 'theirs'}`;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+
+    if (msg.replyTo) {
+      const quote = document.createElement('div');
+      quote.className = 'reply-quote';
+      const qSender = msg.replyTo.sender === currentUser ? 'You' : (nicknames[msg.replyTo.sender] || msg.replyTo.sender);
+      quote.innerHTML = `<div class="reply-sender">${escapeHtml(qSender)}</div><div>${escapeHtml(msg.replyTo.text)}</div>`;
+      bubble.appendChild(quote);
+    }
+
+    const textDiv = document.createElement('div');
+    textDiv.className = 'msg-text';
+    textDiv.textContent = msg.text;
+    bubble.appendChild(textDiv);
+
+    row.appendChild(bubble);
+
+    const meta = document.createElement('div');
+    meta.className = 'msg-meta';
+    meta.textContent = msg.time || '';
+    if (msg.edited) {
+      const ed = document.createElement('span');
+      ed.textContent = '(edited)';
+      meta.appendChild(ed);
+    }
+    if (isMine) {
+      const seenSpan = document.createElement('span');
+      seenSpan.className = msg.seen ? 'seen-label' : '';
+      if (idx === lastMineIndex && msg.seen) {
+        seenSpan.textContent = '✓✓ Seen now';
+      } else {
+        seenSpan.textContent = msg.seen ? '✓✓' : '✓';
+      }
+      meta.appendChild(seenSpan);
+    }
+    row.appendChild(meta);
+
+    const actions = document.createElement('div');
+    actions.className = 'msg-actions';
+
+    const replyBtn = document.createElement('button');
+    replyBtn.type = 'button';
+    replyBtn.textContent = 'Reply';
+    replyBtn.addEventListener('click', () => setReplyMode(msg));
+    actions.appendChild(replyBtn);
+
+    if (isMine) {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.textContent = 'Edit';
+      editBtn.addEventListener('click', () => setEditMode(msg));
+      actions.appendChild(editBtn);
+    }
+
+    row.appendChild(actions);
+    messagesEl.appendChild(row);
+  });
+
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function notifySeenIfVisible() {
+  if (!currentUser || document.hidden) return;
+  const hasUnreadFromPartner = messages.some(m => m.sender !== currentUser && !m.seen);
+  if (hasUnreadFromPartner) {
+    socket.emit('markSeen', currentUser);
+  }
+}
+
+loginForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  loginError.textContent = '';
 
   const res = await fetch('/api/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password })
+    body: JSON.stringify({
+      username: usernameInput.value,
+      password: passwordInput.value
+    })
   });
-  const data = await res.json();
 
-  if (!data.success) {
-    loginError.textContent = data.message;
+  const data = await res.json();
+  if (!res.ok || !data.success) {
+    loginError.textContent = data.message || 'Invalid username or password!';
     return;
   }
 
   currentUser = data.username;
-  partnerUser = currentUser === 'nafia' ? 'partner' : 'nafia';
-
+  sessionStorage.setItem('chat_user', currentUser);
   loginScreen.classList.add('hidden');
-  chatScreen.classList.remove('hidden');
+  chatApp.classList.remove('hidden');
 
   socket.emit('join', currentUser);
-  socket.emit('markSeen', currentUser);
 });
 
-// Load saved messages & nicknames
-socket.on('initData', (data) => {
-  nicknames = data.nicknames;
-  updatePartnerHeader();
-  renderAllMessages(data.messages);
-});
-
-function updatePartnerHeader() {
-  partnerTitle.textContent = nicknames[partnerUser] || partnerUser;
-}
-
-function renderAllMessages(messages) {
-  messagesBox.innerHTML = '';
-  messages.forEach(appendMessage);
-  messagesBox.scrollTop = messagesBox.scrollHeight;
-}
-
-function appendMessage(msg) {
-  const div = document.createElement('div');
-  div.className = `msg ${msg.sender === currentUser ? 'sent' : 'received'}`;
-  const tickHtml =
-    msg.sender === currentUser
-      ? `<span class="tick ${msg.seen ? 'seen' : ''}">${msg.seen ? '✓✓' : '✓'}</span>`
-      : '';
-
-  div.innerHTML = `
-    <div>${escapeHtml(msg.text)}</div>
-    <div class="msg-meta">${msg.time} ${tickHtml}</div>
-  `;
-  messagesBox.appendChild(div);
-  messagesBox.scrollTop = messagesBox.scrollHeight;
-}
-
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
-
-// Send message
 messageForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const text = messageInput.value.trim();
-  if (!text) return;
+  if (!text || !currentUser) return;
 
-  socket.emit('sendMessage', { sender: currentUser, text });
+  if (editingMsgId) {
+    socket.emit('editMessage', { id: editingMsgId, newText: text });
+    clearBanner();
+    messageInput.value = '';
+    return;
+  }
+
+  socket.emit('sendMessage', {
+    text,
+    replyTo: replyTarget
+  });
+
+  clearBanner();
   messageInput.value = '';
-  socket.emit('typing', { user: currentUser, isTyping: false });
+  socket.emit('typing', false);
 });
 
-socket.on('newMessage', (msg) => {
-  appendMessage(msg);
-  if (msg.sender !== currentUser && !chatScreen.classList.contains('hidden')) {
-    socket.emit('markSeen', currentUser);
-  }
-});
-
-// Seen ticks update
-socket.on('messagesSeen', (messages) => {
-  renderAllMessages(messages);
-});
-
-// Typing indicator
 messageInput.addEventListener('input', () => {
-  socket.emit('typing', { user: currentUser, isTyping: messageInput.value.length > 0 });
-  clearTimeout(typingTimeout);
-  typingTimeout = setTimeout(() => {
-    socket.emit('typing', { user: currentUser, isTyping: false });
-  }, 1500);
+  if (!currentUser) return;
+  socket.emit('typing', true);
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => {
+    socket.emit('typing', false);
+  }, 1200);
 });
 
-socket.on('displayTyping', ({ user, isTyping }) => {
-  if (user !== currentUser) {
-    statusText.textContent = isTyping ? `typing by ${nicknames[user] || user}...` : 'Online';
-  }
-});
-
-socket.on('userStatus', ({ user, status }) => {
-  if (user !== currentUser) {
-    statusText.textContent = status;
-  }
-});
-
-// Change Nickname (Instagram style)
 nicknameBtn.addEventListener('click', () => {
-  const newName = prompt('Enter new nickname for your partner:', nicknames[partnerUser] || '');
-  if (newName && newName.trim()) {
-    socket.emit('updateNickname', { targetUser: partnerUser, newName: newName.trim() });
+  if (!partnerUser) return;
+  const currentNick = nicknames[partnerUser] || partnerUser;
+  const nextNick = prompt('Enter nickname for partner:', currentNick);
+  if (nextNick && nextNick.trim()) {
+    socket.emit('updateNickname', { targetUser: partnerUser, newName: nextNick.trim() });
   }
 });
 
-socket.on('nicknameUpdated', (updatedNicknames) => {
-  nicknames = updatedNicknames;
-  updatePartnerHeader();
-});
-
-// Clear Chat
 clearBtn.addEventListener('click', () => {
-  if (confirm('Ellam messages-um permanently delete pannalaama?')) {
+  if (confirm('Clear all chat messages for both?')) {
     socket.emit('clearChat');
   }
 });
 
-socket.on('chatCleared', () => {
-  messagesBox.innerHTML = '';
+logoutBtn.addEventListener('click', () => {
+  sessionStorage.removeItem('chat_user');
+  location.reload();
 });
 
-// Logout
-logoutBtn.addEventListener('click', () => {
-  window.location.reload();
+document.addEventListener('visibilitychange', notifySeenIfVisible);
+window.addEventListener('focus', notifySeenIfVisible);
+
+// Socket Events
+socket.on('initData', (data) => {
+  messages = data.messages || [];
+  nicknames = data.nicknames || {};
+  onlineUsers = data.onlineUsers || [];
+  updateHeader();
+  renderMessages();
+  notifySeenIfVisible();
+});
+
+socket.on('onlineUsersUpdate', (users) => {
+  onlineUsers = users || [];
+  updateHeader();
+});
+
+socket.on('newMessage', (msg) => {
+  messages.push(msg);
+  renderMessages();
+  notifySeenIfVisible();
+});
+
+socket.on('messageEdited', (updatedMsg) => {
+  messages = messages.map(m => (m.id === updatedMsg.id ? updatedMsg : m));
+  renderMessages();
+});
+
+socket.on('displayTyping', ({ user, isTyping }) => {
+  if (user === currentUser) return;
+  const label = nicknames[user] || user;
+  typingBar.textContent = isTyping ? `${label} is typing...` : '';
+});
+
+socket.on('messagesSeen', (payload) => {
+  messages = Array.isArray(payload) ? payload : (payload.messages || messages);
+  renderMessages();
+});
+
+socket.on('nicknameUpdated', (updated) => {
+  nicknames = updated || {};
+  updateHeader();
+  renderMessages();
+});
+
+socket.on('chatCleared', () => {
+  messages = [];
+  renderMessages();
 });
