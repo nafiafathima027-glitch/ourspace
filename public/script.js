@@ -44,15 +44,18 @@ function normalizeKey(name) {
 function getPartnerKey(user) {
   return normalizeKey(user) === 'nafia' ? 'abdulnafi' : 'nafia';
 }
-
 function updateHeader() {
   if (!currentUser) return;
-  partnerUser = getPartnerKey(currentUser);
-  const displayName = nicknames[partnerUser] || partnerUser;
+  const me = normalizeKey(currentUser);
+  const normalizedOnline = onlineUsers.map(normalizeKey);
+
+  const otherOnline = normalizedOnline.find(u => u !== me);
+  partnerUser = otherOnline || getPartnerKey(me);
+
+  const displayName = nicknames[partnerUser] || partnerUser || 'Partner';
   partnerTitle.textContent = displayName;
 
-  const normalizedOnline = onlineUsers.map(normalizeKey);
-  const isOnline = normalizedOnline.includes(partnerUser);
+  const isOnline = Boolean(otherOnline);
   statusDot.classList.toggle('online', isOnline);
   statusText.textContent = isOnline ? 'Online' : 'Offline';
 }
