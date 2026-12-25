@@ -6,8 +6,8 @@
 }
 
 body {
-  background: #060913;
-  color: #e6edf7;
+  background: #07050a;
+  color: #f9eef4;
   height: 100dvh;
   display: flex;
   justify-content: center;
@@ -21,43 +21,56 @@ body {
 /* Login */
 .login-box {
   width: min(380px, 92vw);
-  background: #0c1324;
-  border: 1px solid #1b2a4a;
+  background: #120b16;
+  border: 1px solid #4a1c38;
   border-radius: 16px;
   padding: 28px 22px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-shadow: 0 12px 32px rgba(236, 72, 153, 0.14);
 }
 
 .login-box h2 {
   text-align: center;
-  color: #7cc4ff;
+  color: #ff69b4;
+  letter-spacing: 1px;
+}
+
+.login-box form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .login-box input,
 .composer input {
-  background: #111b33;
-  border: 1px solid #24375e;
-  color: #f1f6ff;
+  background: #190f20;
+  border: 1px solid #592244;
+  color: #fff5fa;
   border-radius: 10px;
   padding: 11px 13px;
   outline: none;
 }
 
+.login-box input:focus,
+.composer input:focus {
+  border-color: #ff4fa3;
+}
+
 .login-box button,
 .composer button {
-  background: #1d6fe8;
+  background: linear-gradient(135deg, #db2777, #f472b6);
   color: #fff;
   border: none;
   border-radius: 10px;
   padding: 11px 14px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .error-text {
-  color: #ff6b7a;
+  color: #ff7597;
   font-size: 13px;
   min-height: 18px;
 }
@@ -66,16 +79,16 @@ body {
 .chat-app {
   width: min(680px, 100vw);
   height: 100dvh;
-  background: #090e1c;
-  border-left: 1px solid #172440;
-  border-right: 1px solid #172440;
+  background: #0b070e;
+  border-left: 1px solid #38152b;
+  border-right: 1px solid #38152b;
   display: flex;
   flex-direction: column;
 }
 
 .chat-header {
-  background: #0d162b;
-  border-bottom: 1px solid #1b2c4f;
+  background: #140b19;
+  border-bottom: 1px solid #471a36;
   padding: 12px 14px;
   display: flex;
   justify-content: space-between;
@@ -86,6 +99,7 @@ body {
 .partner-name {
   font-weight: 700;
   font-size: 16px;
+  color: #ff99cc;
 }
 
 .status-line {
@@ -94,17 +108,19 @@ body {
   align-items: center;
   gap: 6px;
   margin-top: 2px;
+  color: #e2b8cf;
 }
 
 .dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #64748b;
+  background: #6b5b66;
 }
 
 .dot.online {
-  background: #22c55e;
+  background: #ff4fa3;
+  box-shadow: 0 0 8px #ff4fa3;
 }
 
 .header-actions {
@@ -114,13 +130,17 @@ body {
 }
 
 .header-actions button {
-  background: #13203d;
-  color: #cfe0ff;
-  border: 1px solid #263b69;
+  background: #211026;
+  color: #ffc2e0;
+  border: 1px solid #5c2447;
   border-radius: 8px;
   padding: 6px 9px;
   font-size: 12px;
   cursor: pointer;
+}
+
+.header-actions button:hover {
+  background: #331538;
 }
 
 .messages {
@@ -149,31 +169,31 @@ body {
 }
 
 .bubble {
-  background: #121d36;
-  border: 1px solid #22355e;
+  background: #190e20;
+  border: 1px solid #451935;
   border-radius: 14px;
   padding: 9px 12px;
   word-break: break-word;
 }
 
 .msg-row.mine .bubble {
-  background: #173a70;
-  border-color: #295da8;
+  background: #4a1234;
+  border-color: #b8327a;
 }
 
 .reply-quote {
-  background: rgba(0, 0, 0, 0.28);
-  border-left: 3px solid #60a5fa;
+  background: rgba(0, 0, 0, 0.34);
+  border-left: 3px solid #ff69b4;
   padding: 5px 8px;
   border-radius: 6px;
   margin-bottom: 6px;
   font-size: 12px;
-  color: #cbd5e1;
+  color: #f6d5e7;
 }
 
 .reply-sender {
   font-weight: 700;
-  color: #93c5fd;
+  color: #ff99cc;
   margin-bottom: 2px;
 }
 
@@ -187,12 +207,12 @@ body {
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: #94a3b8;
+  color: #b894a8;
   margin-top: 3px;
 }
 
 .seen-label {
-  color: #38bdf8;
+  color: #ff79c6;
   font-weight: 600;
 }
 
@@ -205,7 +225,7 @@ body {
 .msg-actions button {
   background: none;
   border: none;
-  color: #7da2d9;
+  color: #f472b6;
   font-size: 11.5px;
   cursor: pointer;
 }
@@ -217,26 +237,27 @@ body {
 .typing-bar {
   padding: 0 14px 6px;
   font-size: 12.5px;
-  color: #7cc4ff;
+  color: #ff85c2;
   min-height: 20px;
 }
 
 /* Reply / Edit Banner */
 .banner-bar {
-  background: #101b33;
-  border-top: 1px solid #223763;
+  background: #1b0d22;
+  border-top: 1px solid #572143;
   padding: 8px 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
   font-size: 12.5px;
+  color: #ffd1e8;
 }
 
 .banner-bar button {
   background: none;
   border: none;
-  color: #94a3b8;
+  color: #ff85c2;
   font-size: 15px;
   cursor: pointer;
 }
@@ -245,8 +266,8 @@ body {
   display: flex;
   gap: 8px;
   padding: 10px 12px 14px;
-  background: #0c1426;
-  border-top: 1px solid #1a2b4d;
+  background: #120917;
+  border-top: 1px solid #421732;
 }
 
 .composer input {
