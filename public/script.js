@@ -249,7 +249,7 @@ nicknameBtn.addEventListener('click', () => {
   const partner = partnerUser || getPartnerKey(me);
 
   const choice = prompt(
-    `Yaaru nickname maathanum?\n1 - My Nickname (${nicknames[me] || me})\n2 - Partner Nickname (${nicknames[partner] || partner})\n\nEnter 1 or 2:`
+    '\n1 - My Nickname (${nicknames[me] || me})\n2 - Partner Nickname (${nicknames[partner] || partner})\n\nEnter 1 or 2:`
   );
 
   if (choice === '1') {
