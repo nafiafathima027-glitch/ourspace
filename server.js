@@ -11,12 +11,23 @@ const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = path.join(__dirname, 'data.json');
 
+// Replace these with your updated lowercase usernames & passwords
 const USERS = {
-  "abdul": "an143",
-  "nafi": "anafi"
+  "nafi": "anafi",
+  "abdul": "an143"
 };
 
+const USER_KEYS = Object.keys(USERS);
 const onlineSockets = new Map(); // username -> Set(socket.id)
+
+function normalizeKey(name) {
+  return String(name || '').trim().toLowerCase();
+}
+
+function getPartnerKey(userKey) {
+  const me = normalizeKey(userKey);
+  return USER_KEYS.find(u => normalizeKey(u) !== me) || me;
+}
 
 function formatISTTime() {
   return new Date().toLocaleTimeString('en-IN', {
@@ -31,29 +42,57 @@ function getOnlineUsers() {
   return Array.from(onlineSockets.keys());
 }
 
+function buildDefaultNicknames() {
+  const map = {};
+  USER_KEYS.forEach((u, idx) => {
+    map[normalizeKey(u)] = idx === 0 ? 'nafi' : 'abdul';
+  });
+  return map;
+}
+
+function buildDefaultViewerNicknames(baseNicknames) {
+  const result = {};
+  USER_KEYS.forEach((viewer) => {
+    const vKey = normalizeKey(viewer);
+    result[vKey] = { ...baseNicknames };
+  });
+  return result;
+}
+
 function loadData() {
+  const defaultNicknames = buildDefaultNicknames();
   const fallback = {
     messages: [],
-    nicknames: { abdul: "abdul", nafia: "nafi" },
-    viewerNicknames: {
-      abdul: { nafi: "Nafi", abdul: "Abdul" },
-      nafi: { abdul: "Abdul", nafi: "Nafi" }
-    }
+    nicknames: defaultNicknames,
+    viewerNicknames: buildDefaultViewerNicknames(defaultNicknames)
   };
+
   try {
     if (!fs.existsSync(DATA_FILE)) {
       fs.writeFileSync(DATA_FILE, JSON.stringify(fallback, null, 2));
       return fallback;
     }
+
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
     const parsed = raw.trim() ? JSON.parse(raw) : fallback;
+
+    const mergedNicknames = { ...defaultNicknames, ...(parsed.nicknames || {}) };
+    const mergedViewerNicknames = buildDefaultViewerNicknames(mergedNicknames);
+
+    if (parsed.viewerNicknames && typeof parsed.viewerNicknames === 'object') {
+      Object.keys(parsed.viewerNicknames).forEach((viewer) => {
+        const vKey = normalizeKey(viewer);
+        mergedViewerNicknames[vKey] = {
+          ...(mergedViewerNicknames[vKey] || {}),
+          ...(parsed.viewerNicknames[viewer] || {})
+        };
+      });
+    }
+
     return {
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
-      nicknames: { ...fallback.nicknames, ...(parsed.nicknames || {}) },
-      viewerNicknames: {
-        abdul: { ...fallback.viewerNicknames.abdul, ...(parsed.viewerNicknames?.abdul || {}) },
-        nafi: { ...fallback.viewerNicknames.nafi, ...(parsed.viewerNicknames?.nafi || {}) }
-      }
+      nicknames: mergedNicknames,
+      viewerNicknames: mergedViewerNicknames
     };
   } catch (err) {
     console.error('loadData error:', err);
@@ -82,7 +121,7 @@ app.get('/', (req, res) => {
 
 app.post('/api/login', (req, res) => {
   const { username, password } = req.body;
-  const userKey = (username || '').trim().toLowerCase();
+  const userKey = normalizeKey(username);
   if (USERS[userKey] && USERS[userKey] === password) {
     return res.json({ success: true, username: userKey });
   }
@@ -93,7 +132,7 @@ io.on('connection', (socket) => {
   let currentUser = null;
 
   socket.on('join', (username) => {
-    const userKey = (username || '').trim().toLowerCase();
+    const userKey = normalizeKey(username);
     if (!USERS[userKey]) return;
     currentUser = userKey;
 
@@ -105,6 +144,7 @@ io.on('connection', (socket) => {
     const data = loadData();
     socket.emit('initData', {
       ...data,
+      users: USER_KEYS,
       onlineUsers: getOnlineUsers()
     });
 
@@ -123,7 +163,7 @@ io.on('connection', (socket) => {
       edited: false,
       replyTo: msg.replyTo ? {
         id: msg.replyTo.id,
-        sender: msg.replyTo.sender,
+        sender: normalizeKey(msg.replyTo.sender),
         text: msg.replyTo.text
       } : null
     };
@@ -135,7 +175,7 @@ io.on('connection', (socket) => {
   socket.on('editMessage', ({ id, newText }) => {
     if (!currentUser || !id || !newText || !newText.trim()) return;
     const data = loadData();
-    const target = data.messages.find(m => m.id === id && m.sender === currentUser);
+    const target = data.messages.find(m => m.id === id && normalizeKey(m.sender) === currentUser);
     if (!target) return;
 
     target.text = newText.trim();
@@ -154,12 +194,12 @@ io.on('connection', (socket) => {
   });
 
   socket.on('markSeen', (viewer) => {
-    const viewerKey = (viewer || currentUser || '').trim().toLowerCase();
+    const viewerKey = normalizeKey(viewer || currentUser);
     if (!viewerKey) return;
     const data = loadData();
     let updated = false;
     data.messages.forEach(m => {
-      if (m.sender !== viewerKey && !m.seen) {
+      if (normalizeKey(m.sender) !== viewerKey && !m.seen) {
         m.seen = true;
         updated = true;
       }
@@ -174,25 +214,27 @@ io.on('connection', (socket) => {
   });
 
   socket.on('updateNickname', ({ viewer, myNickname, partnerNickname, targetUser, newName }) => {
-    const viewerKey = (viewer || currentUser || '').trim().toLowerCase();
+    const viewerKey = normalizeKey(viewer || currentUser);
     if (!viewerKey) return;
 
     const data = loadData();
     data.viewerNicknames = data.viewerNicknames || {};
     data.viewerNicknames[viewerKey] = data.viewerNicknames[viewerKey] || {};
 
-    const partnerKey = viewerKey === 'nafi' ? 'abdul' : 'nafi';
+    const partnerKey = getPartnerKey(viewerKey);
 
     if (typeof myNickname === 'string' && myNickname.trim()) {
       data.viewerNicknames[viewerKey][viewerKey] = myNickname.trim();
       data.nicknames[viewerKey] = myNickname.trim();
     }
+
     if (typeof partnerNickname === 'string' && partnerNickname.trim()) {
       data.viewerNicknames[viewerKey][partnerKey] = partnerNickname.trim();
       data.nicknames[partnerKey] = partnerNickname.trim();
     }
+
     if (targetUser && typeof newName === 'string' && newName.trim()) {
-      const tKey = targetUser.trim().toLowerCase();
+      const tKey = normalizeKey(targetUser);
       data.viewerNicknames[viewerKey][tKey] = newName.trim();
     }
 
