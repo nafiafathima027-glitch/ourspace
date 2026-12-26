@@ -124,11 +124,6 @@ body {
   box-shadow: 0 0 10px #ff4fa3;
 }
 
-.dot.online {
-  background: #ff4fa3;
-  box-shadow: 0 0 8px #ff4fa3;
-}
-
 .header-actions {
   display: flex;
   gap: 6px;
@@ -278,4 +273,80 @@ body {
 
 .composer input {
   flex: 1;
+}
+
+/* Insta-style Nickname Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 50;
+}
+
+.modal-card {
+  width: min(360px, 90vw);
+  background: #140b19;
+  border: 1px solid #5c2447;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 16px 40px rgba(255, 79, 163, 0.22);
+}
+
+.modal-card h3 {
+  color: #ff85c2;
+  font-size: 17px;
+  text-align: center;
+}
+
+.modal-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #f3c6de;
+}
+
+.modal-label input {
+  background: #1b0f22;
+  border: 1px solid #63284d;
+  color: #fff5fa;
+  border-radius: 10px;
+  padding: 10px 12px;
+  outline: none;
+}
+
+.modal-label input:focus {
+  border-color: #ff4fa3;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.secondary-btn {
+  background: #231129;
+  color: #f3c6de;
+  border: 1px solid #5c2447;
+  border-radius: 10px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+
+.primary-btn {
+  background: linear-gradient(135deg, #db2777, #f472b6);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  padding: 9px 16px;
+  font-weight: 700;
+  cursor: pointer;
 }
