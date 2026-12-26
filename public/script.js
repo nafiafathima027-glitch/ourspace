@@ -26,6 +26,8 @@ const messageInput = document.getElementById('messageInput');
 
 const nicknameBtn = document.getElementById('nicknameBtn');
 const nicknameModal = document.getElementById('nicknameModal');
+const myNickLabel = document.getElementById('myNickLabel');
+const partnerNickLabel = document.getElementById('partnerNickLabel');
 const myNickInput = document.getElementById('myNickInput');
 const partnerNickInput = document.getElementById('partnerNickInput');
 const cancelNickBtn = document.getElementById('cancelNickBtn');
@@ -36,8 +38,9 @@ const logoutBtn = document.getElementById('logoutBtn');
 
 let currentUser = null;
 let partnerUser = null;
+let knownUsers = [];
 let messages = [];
-let nicknames = { abdul: 'abdul', nafi: 'nafi' };
+let nicknames = {};
 let viewerNicknames = {};
 let onlineUsers = [];
 let replyTarget = null;
@@ -48,12 +51,16 @@ function normalizeKey(name) {
   return String(name || '').trim().toLowerCase();
 }
 
-function getDefaultLabel(userKey) {
-  return normalizeKey(userKey) === 'abdul' ? 'abdul' : 'nafi';
+function getPartnerKey(user) {
+  const me = normalizeKey(user);
+  const others = knownUsers.map(normalizeKey).filter(u => u && u !== me);
+  return others[0] || me;
 }
 
-function getPartnerKey(user) {
-  return normalizeKey(user) === 'nafi' ? 'abdul' : 'nafi';
+function getDefaultLabel(userKey) {
+  const key = normalizeKey(userKey);
+  const idx = knownUsers.map(normalizeKey).indexOf(key);
+  return idx === 0 ? 'nafi' : 'abdul';
 }
 
 function getDisplayName(userKey) {
@@ -264,14 +271,20 @@ messageInput.addEventListener('input', () => {
   }, 1200);
 });
 
-// Insta-style Nickname Modal
+// Insta-style Nickname Modal with dynamic labels per logged-in user
 nicknameBtn.addEventListener('click', () => {
   if (!currentUser) return;
   const me = normalizeKey(currentUser);
   const partner = partnerUser || getPartnerKey(me);
 
-  myNickInput.value = getDisplayName(me);
-  partnerNickInput.value = getDisplayName(partner);
+  const myName = getDisplayName(me);
+  const partnerName = getDisplayName(partner);
+
+  myNickLabel.textContent = `Your Nickname (${myName})`;
+  partnerNickLabel.textContent = `Partner Nickname (${partnerName})`;
+
+  myNickInput.value = myName;
+  partnerNickInput.value = partnerName;
   nicknameModal.classList.remove('hidden');
 });
 
@@ -305,8 +318,11 @@ window.addEventListener('focus', notifySeenIfVisible);
 
 // Socket Events
 socket.on('initData', (data) => {
+  knownUsers = Array.isArray(data.users) && data.users.length
+    ? data.users.map(normalizeKey)
+    : Object.keys(data.nicknames || {}).map(normalizeKey);
   messages = data.messages || [];
-  nicknames = { ...nicknames, ...(data.nicknames || {}) };
+  nicknames = { ...(data.nicknames || {}) };
   viewerNicknames = data.viewerNicknames || {};
   onlineUsers = data.onlineUsers || [];
   updateHeader();
@@ -343,7 +359,7 @@ socket.on('messagesSeen', (payload) => {
 });
 
 socket.on('nicknameUpdated', (updated) => {
-  nicknames = { ...nicknames, ...(updated || {}) };
+  nicknames = { ...(updated || {}) };
   updateHeader();
   renderMessages();
 });
