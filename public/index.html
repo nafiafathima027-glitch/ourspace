@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Private Space</title>
+  <title>CHATIFY - Private Space</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -20,7 +20,7 @@
   <div id="chatApp" class="chat-app hidden">
     <header class="chat-header">
       <div>
-        <div id="partnerTitle" class="partner-name">abdul</div>
+        <div id="partnerTitle" class="partner-name">Partner</div>
         <div class="status-line">
           <span id="statusDot" class="dot"></span>
           <span id="statusText">Offline</span>
@@ -51,12 +51,12 @@
     <div class="modal-card">
       <h3>Nicknames</h3>
       <label class="modal-label">
-        Your Nickname (nafi)
-        <input id="myNickInput" type="text" placeholder="nafi" maxlength="24" />
+        <span id="myNickLabel">Your Nickname</span>
+        <input id="myNickInput" type="text" placeholder="Your nickname" maxlength="24" />
       </label>
       <label class="modal-label">
-        Partner Nickname (abdul)
-        <input id="partnerNickInput" type="text" placeholder="abdul" maxlength="24" />
+        <span id="partnerNickLabel">Partner Nickname</span>
+        <input id="partnerNickInput" type="text" placeholder="Partner nickname" maxlength="24" />
       </label>
       <div class="modal-actions">
         <button id="cancelNickBtn" type="button" class="secondary-btn">Cancel</button>
