@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OUR SPACE</title>
+  <title>Private Space</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <div id="loginScreen" class="login-box">
-    <h2>OUR SPACE</h2>
+    <h2>CHATIFY</h2>
     <form id="loginForm">
       <input id="usernameInput" type="text" placeholder="Username" required autocomplete="off" />
       <input id="passwordInput" type="password" placeholder="Password" required />
@@ -20,7 +20,7 @@
   <div id="chatApp" class="chat-app hidden">
     <header class="chat-header">
       <div>
-        <div id="partnerTitle" class="partner-name">Partner</div>
+        <div id="partnerTitle" class="partner-name">abdul</div>
         <div class="status-line">
           <span id="statusDot" class="dot"></span>
           <span id="statusText">Offline</span>
@@ -45,6 +45,24 @@
       <input id="messageInput" type="text" placeholder="Message..." autocomplete="off" />
       <button type="submit">Send</button>
     </form>
+  </div>
+
+  <div id="nicknameModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Nicknames</h3>
+      <label class="modal-label">
+        Your Nickname (nafi)
+        <input id="myNickInput" type="text" placeholder="nafi" maxlength="24" />
+      </label>
+      <label class="modal-label">
+        Partner Nickname (abdul)
+        <input id="partnerNickInput" type="text" placeholder="abdul" maxlength="24" />
+      </label>
+      <div class="modal-actions">
+        <button id="cancelNickBtn" type="button" class="secondary-btn">Cancel</button>
+        <button id="saveNickBtn" type="button" class="primary-btn">Save</button>
+      </div>
+    </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
