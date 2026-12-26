@@ -12,11 +12,10 @@ const PORT = process.env.PORT || 3000;
 const DATA_FILE = path.join(__dirname, 'data.json');
 
 const USERS = {
-  "nafi": "anafi",
-  "abdul": "an143"
+  "abdulnafi": "an143",
+  "nafia": "1234"
 };
 
-// Track active sockets per user for accurate Online/Offline status
 const onlineSockets = new Map(); // username -> Set(socket.id)
 
 function formatISTTime() {
@@ -35,10 +34,10 @@ function getOnlineUsers() {
 function loadData() {
   const fallback = {
     messages: [],
-    nicknames: { abdulnafi: "Abdulnafi", nafia: "Nafia" },
+    nicknames: { abdulnafi: "abdul", nafia: "nafi" },
     viewerNicknames: {
-      abdul: { nafia: "abdul" },
-      nafia: { abdul: "nafi" }
+      abdulnafi: { nafia: "nafi", abdulnafi: "abdul" },
+      nafia: { abdulnafi: "abdul", nafia: "nafi" }
     }
   };
   try {
@@ -52,7 +51,7 @@ function loadData() {
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
       nicknames: { ...fallback.nicknames, ...(parsed.nicknames || {}) },
       viewerNicknames: {
-        abdul: { ...fallback.viewerNicknames.abdul, ...(parsed.viewerNicknames?.abdul || {}) },
+        abdulnafi: { ...fallback.viewerNicknames.abdulnafi, ...(parsed.viewerNicknames?.abdulnafi || {}) },
         nafia: { ...fallback.viewerNicknames.nafia, ...(parsed.viewerNicknames?.nafia || {}) }
       }
     };
@@ -174,19 +173,33 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('updateNickname', ({ viewer, targetUser, newName }) => {
-  const viewerKey = (viewer || currentUser || '').trim().toLowerCase();
-  const targetKey = (targetUser || '').trim().toLowerCase();
-  if (!viewerKey || !targetKey || !newName || !newName.trim()) return;
+  socket.on('updateNickname', ({ viewer, myNickname, partnerNickname, targetUser, newName }) => {
+    const viewerKey = (viewer || currentUser || '').trim().toLowerCase();
+    if (!viewerKey) return;
 
-  const data = loadData();
-  data.viewerNicknames = data.viewerNicknames || {};
-  data.viewerNicknames[viewerKey] = data.viewerNicknames[viewerKey] || {};
-  data.viewerNicknames[viewerKey][targetKey] = newName.trim();
-  saveData(data);
+    const data = loadData();
+    data.viewerNicknames = data.viewerNicknames || {};
+    data.viewerNicknames[viewerKey] = data.viewerNicknames[viewerKey] || {};
 
-  io.emit('viewerNicknamesUpdated', data.viewerNicknames);
-});
+    const partnerKey = viewerKey === 'nafia' ? 'abdulnafi' : 'nafia';
+
+    if (typeof myNickname === 'string' && myNickname.trim()) {
+      data.viewerNicknames[viewerKey][viewerKey] = myNickname.trim();
+      data.nicknames[viewerKey] = myNickname.trim();
+    }
+    if (typeof partnerNickname === 'string' && partnerNickname.trim()) {
+      data.viewerNicknames[viewerKey][partnerKey] = partnerNickname.trim();
+      data.nicknames[partnerKey] = partnerNickname.trim();
+    }
+    if (targetUser && typeof newName === 'string' && newName.trim()) {
+      const tKey = targetUser.trim().toLowerCase();
+      data.viewerNicknames[viewerKey][tKey] = newName.trim();
+    }
+
+    saveData(data);
+    io.emit('nicknameUpdated', data.nicknames);
+    io.emit('viewerNicknamesUpdated', data.viewerNicknames);
+  });
 
   socket.on('clearChat', () => {
     if (!currentUser) return;
