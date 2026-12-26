@@ -12,8 +12,8 @@ const PORT = process.env.PORT || 3000;
 const DATA_FILE = path.join(__dirname, 'data.json');
 
 const USERS = {
-  "abdulnafi": "an143",
-  "nafia": "1234"
+  "abdul": "an143",
+  "nafi": "anafi"
 };
 
 const onlineSockets = new Map(); // username -> Set(socket.id)
@@ -34,10 +34,10 @@ function getOnlineUsers() {
 function loadData() {
   const fallback = {
     messages: [],
-    nicknames: { abdulnafi: "abdul", nafia: "nafi" },
+    nicknames: { abdul: "abdul", nafia: "nafi" },
     viewerNicknames: {
-      abdulnafi: { nafia: "nafi", abdulnafi: "abdul" },
-      nafia: { abdulnafi: "abdul", nafia: "nafi" }
+      abdul: { nafi: "Nafi", abdul: "Abdul" },
+      nafi: { abdul: "Abdul", nafi: "Nafi" }
     }
   };
   try {
@@ -51,8 +51,8 @@ function loadData() {
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
       nicknames: { ...fallback.nicknames, ...(parsed.nicknames || {}) },
       viewerNicknames: {
-        abdulnafi: { ...fallback.viewerNicknames.abdulnafi, ...(parsed.viewerNicknames?.abdulnafi || {}) },
-        nafia: { ...fallback.viewerNicknames.nafia, ...(parsed.viewerNicknames?.nafia || {}) }
+        abdul: { ...fallback.viewerNicknames.abdul, ...(parsed.viewerNicknames?.abdul || {}) },
+        nafi: { ...fallback.viewerNicknames.nafi, ...(parsed.viewerNicknames?.nafi || {}) }
       }
     };
   } catch (err) {
@@ -181,7 +181,7 @@ io.on('connection', (socket) => {
     data.viewerNicknames = data.viewerNicknames || {};
     data.viewerNicknames[viewerKey] = data.viewerNicknames[viewerKey] || {};
 
-    const partnerKey = viewerKey === 'nafia' ? 'abdulnafi' : 'nafia';
+    const partnerKey = viewerKey === 'nafi' ? 'abdul' : 'nafi';
 
     if (typeof myNickname === 'string' && myNickname.trim()) {
       data.viewerNicknames[viewerKey][viewerKey] = myNickname.trim();
