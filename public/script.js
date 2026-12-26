@@ -25,13 +25,19 @@ const messageForm = document.getElementById('messageForm');
 const messageInput = document.getElementById('messageInput');
 
 const nicknameBtn = document.getElementById('nicknameBtn');
+const nicknameModal = document.getElementById('nicknameModal');
+const myNickInput = document.getElementById('myNickInput');
+const partnerNickInput = document.getElementById('partnerNickInput');
+const cancelNickBtn = document.getElementById('cancelNickBtn');
+const saveNickBtn = document.getElementById('saveNickBtn');
+
 const clearBtn = document.getElementById('clearBtn');
 const logoutBtn = document.getElementById('logoutBtn');
 
 let currentUser = null;
 let partnerUser = null;
 let messages = [];
-let nicknames = {};
+let nicknames = { abdul: 'abdul', nafi: 'nafi' };
 let viewerNicknames = {};
 let onlineUsers = [];
 let replyTarget = null;
@@ -42,14 +48,18 @@ function normalizeKey(name) {
   return String(name || '').trim().toLowerCase();
 }
 
+function getDefaultLabel(userKey) {
+  return normalizeKey(userKey) === 'abdul' ? 'abdul' : 'nafi';
+}
+
 function getPartnerKey(user) {
-  return normalizeKey(user) === 'nafia' ? 'abdul' : 'nafia';
+  return normalizeKey(user) === 'nafi' ? 'abdul' : 'nafi';
 }
 
 function getDisplayName(userKey) {
   const key = normalizeKey(userKey);
   const myMap = viewerNicknames[currentUser] || {};
-  return myMap[key] || nicknames[key] || key;
+  return myMap[key] || nicknames[key] || getDefaultLabel(key);
 }
 
 function updateHeader() {
@@ -60,8 +70,7 @@ function updateHeader() {
   const otherOnline = normalizedOnline.find(u => u !== me);
   partnerUser = otherOnline || getPartnerKey(me);
 
-  const displayName = getDisplayName(partnerUser) || 'Partner';
-  partnerTitle.textContent = displayName;
+  partnerTitle.textContent = getDisplayName(partnerUser);
 
   const isOnline = Boolean(otherOnline);
   statusDot.classList.toggle('online', isOnline);
@@ -255,22 +264,30 @@ messageInput.addEventListener('input', () => {
   }, 1200);
 });
 
+// Insta-style Nickname Modal
 nicknameBtn.addEventListener('click', () => {
   if (!currentUser) return;
   const me = normalizeKey(currentUser);
   const partner = partnerUser || getPartnerKey(me);
 
-  const nextNick = prompt(
-    ` ${partner}`,
-    getDisplayName(partner)
-  );
-  if (nextNick && nextNick.trim()) {
-    socket.emit('updateNickname', {
-      viewer: me,
-      targetUser: partner,
-      newName: nextNick.trim()
-    });
-  }
+  myNickInput.value = getDisplayName(me);
+  partnerNickInput.value = getDisplayName(partner);
+  nicknameModal.classList.remove('hidden');
+});
+
+cancelNickBtn.addEventListener('click', () => {
+  nicknameModal.classList.add('hidden');
+});
+
+saveNickBtn.addEventListener('click', () => {
+  if (!currentUser) return;
+  const me = normalizeKey(currentUser);
+  socket.emit('updateNickname', {
+    viewer: me,
+    myNickname: myNickInput.value.trim(),
+    partnerNickname: partnerNickInput.value.trim()
+  });
+  nicknameModal.classList.add('hidden');
 });
 
 clearBtn.addEventListener('click', () => {
@@ -289,7 +306,7 @@ window.addEventListener('focus', notifySeenIfVisible);
 // Socket Events
 socket.on('initData', (data) => {
   messages = data.messages || [];
-  nicknames = data.nicknames || {};
+  nicknames = { ...nicknames, ...(data.nicknames || {}) };
   viewerNicknames = data.viewerNicknames || {};
   onlineUsers = data.onlineUsers || [];
   updateHeader();
@@ -326,7 +343,7 @@ socket.on('messagesSeen', (payload) => {
 });
 
 socket.on('nicknameUpdated', (updated) => {
-  nicknames = updated || {};
+  nicknames = { ...nicknames, ...(updated || {}) };
   updateHeader();
   renderMessages();
 });
