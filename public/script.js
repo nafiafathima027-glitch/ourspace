@@ -271,7 +271,7 @@ messageInput.addEventListener('input', () => {
   }, 1200);
 });
 
-// Insta-style Nickname Modal with dynamic labels per logged-in user
+// Insta-style Nickname Modal with clean labels per logged-in user
 nicknameBtn.addEventListener('click', () => {
   if (!currentUser) return;
   const me = normalizeKey(currentUser);
@@ -280,8 +280,8 @@ nicknameBtn.addEventListener('click', () => {
   const myName = getDisplayName(me);
   const partnerName = getDisplayName(partner);
 
-  myNickLabel.textContent = `Your Nickname (${myName})`;
-  partnerNickLabel.textContent = `Partner Nickname (${partnerName})`;
+  myNickLabel.textContent = 'Your Nickname';
+  partnerNickLabel.textContent = 'Partner Nickname';
 
   myNickInput.value = myName;
   partnerNickInput.value = partnerName;
