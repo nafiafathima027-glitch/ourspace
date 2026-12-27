@@ -59,7 +59,7 @@ body {
 }
 
 .login-box button,
-.composer button {
+.composer button[type="submit"] {
   background: linear-gradient(135deg, #db2777, #f472b6);
   color: #fff;
   border: none;
@@ -218,6 +218,53 @@ body {
   100% { transform: scale(1); }
 }
 
+.media-box {
+  margin-bottom: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.media-img {
+  max-width: 240px;
+  max-height: 260px;
+  border-radius: 10px;
+  object-fit: cover;
+  cursor: pointer;
+  border: 1px solid rgba(255, 133, 194, 0.35);
+}
+
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid #63284d;
+  color: #ffe3f1;
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  text-decoration: none;
+}
+
+.oneview-btn {
+  background: linear-gradient(135deg, #be185d, #ec4899);
+  color: #fff;
+  border: none;
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.oneview-expired {
+  font-size: 12px;
+  color: #e5a9c7;
+  font-style: italic;
+  padding: 4px 0;
+}
+
 .msg-text {
   font-size: 14.5px;
   line-height: 1.38;
@@ -262,7 +309,7 @@ body {
   min-height: 20px;
 }
 
-/* Reply / Edit Banner */
+/* Reply / Edit / Attachment Banner */
 .banner-bar {
   background: #1b0d22;
   border-top: 1px solid #572143;
@@ -289,13 +336,61 @@ body {
   padding: 10px 12px 14px;
   background: #120917;
   border-top: 1px solid #421732;
+  align-items: center;
 }
 
 .composer input {
   flex: 1;
 }
 
-/* Insta-style Nickname Modal */
+.plus-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid #6b2952;
+  background: #231029;
+  color: #ff85c2;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.plus-btn:hover {
+  background: #361640;
+}
+
+.attach-menu {
+  position: fixed;
+  bottom: 72px;
+  left: max(12px, calc(50vw - 328px));
+  background: #160b1d;
+  border: 1px solid #63284d;
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 40;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
+.attach-menu button {
+  background: transparent;
+  color: #ffd1e8;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 14px;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.attach-menu button:hover {
+  background: #31143b;
+}
+
+/* Modals */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -369,4 +464,32 @@ body {
   padding: 9px 16px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.media-modal-card {
+  width: min(520px, 94vw);
+  max-height: 86dvh;
+}
+
+.media-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  color: #ff99cc;
+  font-weight: 700;
+}
+
+.media-viewer-body {
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.media-viewer-body img {
+  max-width: 100%;
+  max-height: 68dvh;
+  border-radius: 12px;
 }
