@@ -6,7 +6,9 @@ const path = require('path');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
+const io = new Server(server, {
+  maxHttpBufferSize: 25 * 1024 * 1024
+});
 
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = path.join(__dirname, 'data.json');
@@ -151,38 +153,47 @@ io.on('connection', (socket) => {
     io.emit('onlineUsersUpdate', getOnlineUsers());
   });
 
-  socket.on('sendMessage', (msg) => {
-    if (!currentUser || !msg) return;
-    const cleanText = (msg.text || '').trim();
-    const media = msg.media && msg.media.dataUrl ? {
-      name: String(msg.media.name || 'file').slice(0, 120),
-      mimeType: String(msg.media.mimeType || 'application/octet-stream').slice(0, 100),
-      size: Number(msg.media.size || 0),
-      dataUrl: msg.media.dataUrl,
-      oneView: Boolean(msg.media.oneView),
-      viewed: false
-    } : null;
+  socket.on('sendMessage', (msg, ack) => {
+    try {
+      if (!currentUser || !msg) return;
+      const cleanText = (msg.text || '').trim();
+      const media = msg.media && typeof msg.media.dataUrl === 'string' && msg.media.dataUrl.startsWith('data:') ? {
+        name: String(msg.media.name || 'photo.jpg').slice(0, 120),
+        mimeType: String(msg.media.mimeType || 'image/jpeg').slice(0, 100),
+        size: Number(msg.media.size || 0),
+        dataUrl: msg.media.dataUrl,
+        oneView: Boolean(msg.media.oneView),
+        viewed: false
+      } : null;
 
-    if (!cleanText && !media) return;
+      if (!cleanText && !media) {
+        if (typeof ack === 'function') ack({ ok: false, reason: 'empty' });
+        return;
+      }
 
-    const data = loadData();
-    const newMsg = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      sender: currentUser,
-      text: cleanText,
-      media,
-      time: formatISTTime(),
-      seen: false,
-      edited: false,
-      replyTo: msg.replyTo ? {
-        id: msg.replyTo.id,
-        sender: normalizeKey(msg.replyTo.sender),
-        text: msg.replyTo.text
-      } : null
-    };
-    data.messages.push(newMsg);
-    saveData(data);
-    io.emit('newMessage', newMsg);
+      const data = loadData();
+      const newMsg = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        sender: currentUser,
+        text: cleanText,
+        media,
+        time: formatISTTime(),
+        seen: false,
+        edited: false,
+        replyTo: msg.replyTo ? {
+          id: msg.replyTo.id,
+          sender: normalizeKey(msg.replyTo.sender),
+          text: msg.replyTo.text
+        } : null
+      };
+      data.messages.push(newMsg);
+      saveData(data);
+      io.emit('newMessage', newMsg);
+      if (typeof ack === 'function') ack({ ok: true });
+    } catch (err) {
+      console.error('sendMessage error:', err);
+      if (typeof ack === 'function') ack({ ok: false, reason: 'server_error' });
+    }
   });
 
   socket.on('openOneViewMedia', ({ messageId }) => {
