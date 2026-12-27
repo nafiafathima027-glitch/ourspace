@@ -65,8 +65,9 @@ function getDefaultLabel(userKey) {
 
 function getDisplayName(userKey) {
   const key = normalizeKey(userKey);
-  const myMap = viewerNicknames[currentUser] || {};
-  return myMap[key] || nicknames[key] || getDefaultLabel(key);
+  const shared = nicknames[key];
+  const viewerMap = viewerNicknames[currentUser] || {};
+  return shared || viewerMap[key] || getDefaultLabel(key);
 }
 
 function updateHeader() {
@@ -124,6 +125,22 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function scrollToMessage(targetId) {
+  if (!targetId) return;
+  const safeId = CSS.escape ? CSS.escape(String(targetId)) : String(targetId);
+  const row = messagesEl.querySelector(`[data-msg-id="${safeId}"]`);
+  if (!row) return;
+
+  row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  row.classList.remove('jump-highlight');
+  void row.offsetWidth;
+  row.classList.add('jump-highlight');
+
+  setTimeout(() => {
+    row.classList.remove('jump-highlight');
+  }, 1500);
+}
+
 function renderMessages() {
   messagesEl.innerHTML = '';
   const lastMineIndex = [...messages].map(m => normalizeKey(m.sender)).lastIndexOf(currentUser);
@@ -133,6 +150,9 @@ function renderMessages() {
     const isMine = senderKey === currentUser;
     const row = document.createElement('div');
     row.className = `msg-row ${isMine ? 'mine' : 'theirs'}`;
+    if (msg.id) {
+      row.dataset.msgId = String(msg.id);
+    }
 
     const bubble = document.createElement('div');
     bubble.className = 'bubble';
@@ -140,9 +160,11 @@ function renderMessages() {
     if (msg.replyTo) {
       const quote = document.createElement('div');
       quote.className = 'reply-quote';
+      quote.title = 'Click to jump to original message';
       const qKey = normalizeKey(msg.replyTo.sender);
       const qSender = qKey === currentUser ? 'You' : getDisplayName(qKey);
       quote.innerHTML = `<div class="reply-sender">${escapeHtml(qSender)}</div><div>${escapeHtml(msg.replyTo.text)}</div>`;
+      quote.addEventListener('click', () => scrollToMessage(msg.replyTo.id));
       bubble.appendChild(quote);
     }
 
@@ -271,20 +293,16 @@ messageInput.addEventListener('input', () => {
   }, 1200);
 });
 
-// Insta-style Nickname Modal with clean labels per logged-in user
 nicknameBtn.addEventListener('click', () => {
   if (!currentUser) return;
   const me = normalizeKey(currentUser);
   const partner = partnerUser || getPartnerKey(me);
 
-  const myName = getDisplayName(me);
-  const partnerName = getDisplayName(partner);
-
   myNickLabel.textContent = 'Your Nickname';
   partnerNickLabel.textContent = 'Partner Nickname';
 
-  myNickInput.value = myName;
-  partnerNickInput.value = partnerName;
+  myNickInput.value = getDisplayName(me);
+  partnerNickInput.value = getDisplayName(partner);
   nicknameModal.classList.remove('hidden');
 });
 
