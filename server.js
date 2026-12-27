@@ -45,7 +45,7 @@ function getOnlineUsers() {
 function buildDefaultNicknames() {
   const map = {};
   USER_KEYS.forEach((u, idx) => {
-    map[normalizeKey(u)] = idx === 0 ? 'nafi' : 'abdul';
+    map[normalizeKey(u)] = idx === 0 ? 'Nafi' : 'Abdul';
   });
   return map;
 }
