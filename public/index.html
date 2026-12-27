@@ -28,7 +28,7 @@
       </div>
       <div class="header-actions">
         <button id="nicknameBtn" type="button">Nickname</button>
-        <button id="clearBtn" type="button">Clear Chat</button>
+        <button id="clearBtn" type="button">Clear</button>
         <button id="logoutBtn" type="button">Logout</button>
       </div>
     </header>
@@ -42,9 +42,17 @@
     </div>
 
     <form id="messageForm" class="composer">
+      <button id="plusBtn" type="button" class="plus-btn" title="Attach photo or file">+</button>
       <input id="messageInput" type="text" placeholder="Message..." autocomplete="off" />
       <button type="submit">Send</button>
     </form>
+
+    <div id="attachMenu" class="attach-menu hidden">
+      <button id="pickNormalBtn" type="button">Photo / File</button>
+      <button id="pickOneViewBtn" type="button">One-View Photo / File</button>
+    </div>
+
+    <input id="filePicker" type="file" class="hidden" accept="image/*,.pdf,.doc,.docx,.txt,.zip,.mp3,.mp4" />
   </div>
 
   <div id="nicknameModal" class="modal-backdrop hidden">
@@ -62,6 +70,16 @@
         <button id="cancelNickBtn" type="button" class="secondary-btn">Cancel</button>
         <button id="saveNickBtn" type="button" class="primary-btn">Save</button>
       </div>
+    </div>
+  </div>
+
+  <div id="mediaViewerModal" class="modal-backdrop hidden">
+    <div class="modal-card media-modal-card">
+      <div class="media-modal-head">
+        <span id="viewerTitle">Attachment</span>
+        <button id="closeViewerBtn" type="button" class="secondary-btn">Close</button>
+      </div>
+      <div id="viewerBody" class="media-viewer-body"></div>
     </div>
   </div>
 
