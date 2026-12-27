@@ -152,25 +152,38 @@ io.on('connection', (socket) => {
   });
 
   socket.on('sendMessage', (msg) => {
-    if (!currentUser || !msg || !msg.text || !msg.text.trim()) return;
-    const data = loadData();
-    const newMsg = {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      sender: currentUser,
-      text: msg.text.trim(),
-      time: formatISTTime(),
-      seen: false,
-      edited: false,
-      replyTo: msg.replyTo ? {
-        id: msg.replyTo.id,
-        sender: normalizeKey(msg.replyTo.sender),
-        text: msg.replyTo.text
-      } : null
-    };
-    data.messages.push(newMsg);
-    saveData(data);
-    io.emit('newMessage', newMsg);
-  });
+  if (!currentUser || !msg) return;
+  const cleanText = (msg.text || '').trim();
+  const media = msg.media && msg.media.dataUrl ? {
+    name: String(msg.media.name || 'file').slice(0, 120),
+    mimeType: String(msg.media.mimeType || 'application/octet-stream').slice(0, 100),
+    size: Number(msg.media.size || 0),
+    dataUrl: msg.media.dataUrl,
+    oneView: Boolean(msg.media.oneView),
+    viewed: false
+  } : null;
+
+  if (!cleanText && !media) return;
+
+  const data = loadData();
+  const newMsg = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    sender: currentUser,
+    text: cleanText,
+    media,
+    time: formatISTTime(),
+    seen: false,
+    edited: false,
+    replyTo: msg.replyTo ? {
+      id: msg.replyTo.id,
+      sender: normalizeKey(msg.replyTo.sender),
+      text: msg.replyTo.text
+    } : null
+  };
+  data.messages.push(newMsg);
+  saveData(data);
+  io.emit('newMessage', newMsg);
+});
 
   socket.on('editMessage', ({ id, newText }) => {
     if (!currentUser || !id || !newText || !newText.trim()) return;
