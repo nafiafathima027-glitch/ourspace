@@ -214,32 +214,86 @@ document.addEventListener('click', (e) => {
   }
 });
 
-filePicker.addEventListener('change', () => {
+function compressImageFile(file, maxSide = 1280, quality = 0.8) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let { width, height } = img;
+      if (width > maxSide || height > maxSide) {
+        if (width > height) {
+          height = Math.round((height * maxSide) / width);
+          width = maxSide;
+        } else {
+          width = Math.round((width * maxSide) / height);
+          height = maxSide;
+        }
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', quality);
+      resolve({
+        name: file.name.replace(/\.[^.]+$/, '') + '.jpg',
+        mimeType: 'image/jpeg',
+        size: Math.round((dataUrl.length * 3) / 4),
+        dataUrl,
+        oneView: pendingOneView
+      });
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Image load failed'));
+    };
+
+    img.src = url;
+  });
+}
+
+filePicker.addEventListener('change', async () => {
   const file = filePicker.files && filePicker.files[0];
   filePicker.value = '';
   if (!file) return;
 
-  if (file.size > MAX_FILE_BYTES) {
-    alert('File size 12MB-kulla irukkanum.');
-    return;
-  }
+  try {
+    if (file.type && file.type.startsWith('image/')) {
+      pendingMedia = await compressImageFile(file);
+    } else {
+      if (file.size > MAX_FILE_BYTES) {
+        alert('File size 12MB-kulla irukkanum.');
+        return;
+      }
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      pendingMedia = {
+        name: file.name,
+        mimeType: file.type || 'application/octet-stream',
+        size: file.size,
+        dataUrl,
+        oneView: pendingOneView
+      };
+    }
 
-  const reader = new FileReader();
-  reader.onload = () => {
-    pendingMedia = {
-      name: file.name,
-      mimeType: file.type || 'application/octet-stream',
-      size: file.size,
-      dataUrl: reader.result,
-      oneView: pendingOneView
-    };
     editingMsgId = null;
     replyTarget = null;
-    bannerText.textContent = `${pendingOneView ? 'One-View' : 'Attached'}: ${file.name}`;
+    bannerText.textContent = `${pendingOneView ? 'One-View' : 'Attached'}: ${pendingMedia.name}`;
     bannerBar.classList.remove('hidden');
     messageInput.focus();
-  };
-  reader.readAsDataURL(file);
+  } catch (err) {
+    console.error(err);
+    alert('Photo/file load panna mudiyala, innoru vaatti try pannunga.');
+  }
 });
 
 function renderMessages() {
@@ -415,23 +469,30 @@ messageForm.addEventListener('submit', (e) => {
   const text = messageInput.value.trim();
   if (!currentUser || (!text && !pendingMedia)) return;
 
-  if (editingMsgId) {
+  const payloadMedia = pendingMedia;
+  const payloadReply = replyTarget;
+  const wasEditing = Boolean(editingMsgId);
+  const editId = editingMsgId;
+
+  clearBanner();
+  messageInput.value = '';
+  socket.emit('typing', false);
+
+  if (wasEditing) {
     if (!text) return;
-    socket.emit('editMessage', { id: editingMsgId, newText: text });
-    clearBanner();
-    messageInput.value = '';
+    socket.emit('editMessage', { id: editId, newText: text });
     return;
   }
 
   socket.emit('sendMessage', {
     text,
-    replyTo: replyTarget,
-    media: pendingMedia
+    replyTo: payloadReply,
+    media: payloadMedia
+  }, (res) => {
+    if (res && !res.ok) {
+      alert('Send aagala, konjam neram kazhichu try pannunga.');
+    }
   });
-
-  clearBanner();
-  messageInput.value = '';
-  socket.emit('typing', false);
 });
 
 messageInput.addEventListener('input', () => {
