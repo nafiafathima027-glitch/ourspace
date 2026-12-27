@@ -24,6 +24,12 @@ const cancelBannerBtn = document.getElementById('cancelBannerBtn');
 const messageForm = document.getElementById('messageForm');
 const messageInput = document.getElementById('messageInput');
 
+const plusBtn = document.getElementById('plusBtn');
+const attachMenu = document.getElementById('attachMenu');
+const pickNormalBtn = document.getElementById('pickNormalBtn');
+const pickOneViewBtn = document.getElementById('pickOneViewBtn');
+const filePicker = document.getElementById('filePicker');
+
 const nicknameBtn = document.getElementById('nicknameBtn');
 const nicknameModal = document.getElementById('nicknameModal');
 const myNickLabel = document.getElementById('myNickLabel');
@@ -32,6 +38,11 @@ const myNickInput = document.getElementById('myNickInput');
 const partnerNickInput = document.getElementById('partnerNickInput');
 const cancelNickBtn = document.getElementById('cancelNickBtn');
 const saveNickBtn = document.getElementById('saveNickBtn');
+
+const mediaViewerModal = document.getElementById('mediaViewerModal');
+const viewerTitle = document.getElementById('viewerTitle');
+const viewerBody = document.getElementById('viewerBody');
+const closeViewerBtn = document.getElementById('closeViewerBtn');
 
 const clearBtn = document.getElementById('clearBtn');
 const logoutBtn = document.getElementById('logoutBtn');
@@ -45,7 +56,12 @@ let viewerNicknames = {};
 let onlineUsers = [];
 let replyTarget = null;
 let editingMsgId = null;
+let pendingMedia = null;
+let pendingOneView = false;
+let activeOneViewMsgId = null;
 let typingTimer = null;
+
+const MAX_FILE_BYTES = 12 * 1024 * 1024;
 
 function normalizeKey(name) {
   return String(name || '').trim().toLowerCase();
@@ -87,26 +103,32 @@ function updateHeader() {
 
 function setReplyMode(msg) {
   editingMsgId = null;
-  replyTarget = { id: msg.id, sender: msg.sender, text: msg.text };
+  pendingMedia = null;
+  pendingOneView = false;
+  replyTarget = { id: msg.id, sender: msg.sender, text: msg.text || (msg.media ? msg.media.name : '') };
   const senderKey = normalizeKey(msg.sender);
   const senderLabel = senderKey === currentUser ? 'You' : getDisplayName(senderKey);
-  bannerText.textContent = `Replying to ${senderLabel}: "${msg.text}"`;
+  bannerText.textContent = `Replying to ${senderLabel}: "${replyTarget.text}"`;
   bannerBar.classList.remove('hidden');
   messageInput.focus();
 }
 
 function setEditMode(msg) {
   replyTarget = null;
+  pendingMedia = null;
+  pendingOneView = false;
   editingMsgId = msg.id;
   bannerText.textContent = `Editing message: "${msg.text}"`;
   bannerBar.classList.remove('hidden');
-  messageInput.value = msg.text;
+  messageInput.value = msg.text || '';
   messageInput.focus();
 }
 
 function clearBanner() {
   replyTarget = null;
   editingMsgId = null;
+  pendingMedia = null;
+  pendingOneView = false;
   bannerBar.classList.add('hidden');
   bannerText.textContent = '';
 }
@@ -141,6 +163,85 @@ function scrollToMessage(targetId) {
   }, 1500);
 }
 
+function openViewer(title, media) {
+  viewerTitle.textContent = title;
+  viewerBody.innerHTML = '';
+
+  if (media.mimeType && media.mimeType.startsWith('image/')) {
+    const img = document.createElement('img');
+    img.src = media.dataUrl;
+    img.alt = media.name;
+    viewerBody.appendChild(img);
+  } else {
+    const link = document.createElement('a');
+    link.href = media.dataUrl;
+    link.download = media.name;
+    link.className = 'file-chip';
+    link.textContent = `Download ${media.name}`;
+    viewerBody.appendChild(link);
+  }
+  mediaViewerModal.classList.remove('hidden');
+}
+
+closeViewerBtn.addEventListener('click', () => {
+  mediaViewerModal.classList.add('hidden');
+  viewerBody.innerHTML = '';
+  if (activeOneViewMsgId) {
+    socket.emit('openOneViewMedia', { messageId: activeOneViewMsgId });
+    activeOneViewMsgId = null;
+  }
+});
+
+plusBtn.addEventListener('click', () => {
+  attachMenu.classList.toggle('hidden');
+});
+
+pickNormalBtn.addEventListener('click', () => {
+  pendingOneView = false;
+  attachMenu.classList.add('hidden');
+  filePicker.click();
+});
+
+pickOneViewBtn.addEventListener('click', () => {
+  pendingOneView = true;
+  attachMenu.classList.add('hidden');
+  filePicker.click();
+});
+
+document.addEventListener('click', (e) => {
+  if (!attachMenu.contains(e.target) && e.target !== plusBtn) {
+    attachMenu.classList.add('hidden');
+  }
+});
+
+filePicker.addEventListener('change', () => {
+  const file = filePicker.files && filePicker.files[0];
+  filePicker.value = '';
+  if (!file) return;
+
+  if (file.size > MAX_FILE_BYTES) {
+    alert('File size 12MB-kulla irukkanum.');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    pendingMedia = {
+      name: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      size: file.size,
+      dataUrl: reader.result,
+      oneView: pendingOneView
+    };
+    editingMsgId = null;
+    replyTarget = null;
+    bannerText.textContent = `${pendingOneView ? 'One-View' : 'Attached'}: ${file.name}`;
+    bannerBar.classList.remove('hidden');
+    messageInput.focus();
+  };
+  reader.readAsDataURL(file);
+});
+
 function renderMessages() {
   messagesEl.innerHTML = '';
   const lastMineIndex = [...messages].map(m => normalizeKey(m.sender)).lastIndexOf(currentUser);
@@ -168,10 +269,57 @@ function renderMessages() {
       bubble.appendChild(quote);
     }
 
-    const textDiv = document.createElement('div');
-    textDiv.className = 'msg-text';
-    textDiv.textContent = msg.text;
-    bubble.appendChild(textDiv);
+    if (msg.media) {
+      const mediaBox = document.createElement('div');
+      mediaBox.className = 'media-box';
+
+      if (msg.media.oneView) {
+        if (msg.media.viewed || !msg.media.dataUrl) {
+          const expired = document.createElement('div');
+          expired.className = 'oneview-expired';
+          expired.textContent = 'Opened once (expired)';
+          mediaBox.appendChild(expired);
+        } else if (isMine) {
+          const mineNote = document.createElement('div');
+          mineNote.className = 'oneview-expired';
+          mineNote.textContent = `One-View sent (${escapeHtml(msg.media.name)})`;
+          mediaBox.appendChild(mineNote);
+        } else {
+          const viewBtn = document.createElement('button');
+          viewBtn.type = 'button';
+          viewBtn.className = 'oneview-btn';
+          viewBtn.textContent = `View once: ${msg.media.name}`;
+          viewBtn.addEventListener('click', () => {
+            activeOneViewMsgId = msg.id;
+            openViewer(`One-View • ${msg.media.name}`, msg.media);
+          });
+          mediaBox.appendChild(viewBtn);
+        }
+      } else if (msg.media.dataUrl && msg.media.mimeType && msg.media.mimeType.startsWith('image/')) {
+        const img = document.createElement('img');
+        img.className = 'media-img';
+        img.src = msg.media.dataUrl;
+        img.alt = msg.media.name;
+        img.addEventListener('click', () => openViewer(msg.media.name, msg.media));
+        mediaBox.appendChild(img);
+      } else if (msg.media.dataUrl) {
+        const link = document.createElement('a');
+        link.className = 'file-chip';
+        link.href = msg.media.dataUrl;
+        link.download = msg.media.name;
+        link.textContent = `📎 ${msg.media.name}`;
+        mediaBox.appendChild(link);
+      }
+
+      bubble.appendChild(mediaBox);
+    }
+
+    if (msg.text) {
+      const textDiv = document.createElement('div');
+      textDiv.className = 'msg-text';
+      textDiv.textContent = msg.text;
+      bubble.appendChild(textDiv);
+    }
 
     row.appendChild(bubble);
 
@@ -207,7 +355,7 @@ function renderMessages() {
     replyBtn.addEventListener('click', () => setReplyMode(msg));
     actions.appendChild(replyBtn);
 
-    if (isMine) {
+    if (isMine && msg.text) {
       const editBtn = document.createElement('button');
       editBtn.type = 'button';
       editBtn.textContent = 'Edit';
@@ -265,9 +413,10 @@ socket.on('connect', () => {
 messageForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const text = messageInput.value.trim();
-  if (!text || !currentUser) return;
+  if (!currentUser || (!text && !pendingMedia)) return;
 
   if (editingMsgId) {
+    if (!text) return;
     socket.emit('editMessage', { id: editingMsgId, newText: text });
     clearBanner();
     messageInput.value = '';
@@ -276,7 +425,8 @@ messageForm.addEventListener('submit', (e) => {
 
   socket.emit('sendMessage', {
     text,
-    replyTo: replyTarget
+    replyTo: replyTarget,
+    media: pendingMedia
   });
 
   clearBanner();
@@ -357,6 +507,14 @@ socket.on('newMessage', (msg) => {
   messages.push(msg);
   renderMessages();
   notifySeenIfVisible();
+});
+
+socket.on('oneViewConsumed', ({ messageId }) => {
+  messages = messages.map(m => {
+    if (m.id !== messageId || !m.media) return m;
+    return { ...m, media: { ...m.media, viewed: true, dataUrl: null } };
+  });
+  renderMessages();
 });
 
 socket.on('messageEdited', (updatedMsg) => {
