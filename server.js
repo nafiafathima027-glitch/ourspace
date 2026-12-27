@@ -218,25 +218,29 @@ io.on('connection', (socket) => {
     if (!viewerKey) return;
 
     const data = loadData();
+    data.nicknames = data.nicknames || {};
     data.viewerNicknames = data.viewerNicknames || {};
-    data.viewerNicknames[viewerKey] = data.viewerNicknames[viewerKey] || {};
 
     const partnerKey = getPartnerKey(viewerKey);
 
     if (typeof myNickname === 'string' && myNickname.trim()) {
-      data.viewerNicknames[viewerKey][viewerKey] = myNickname.trim();
       data.nicknames[viewerKey] = myNickname.trim();
     }
 
     if (typeof partnerNickname === 'string' && partnerNickname.trim()) {
-      data.viewerNicknames[viewerKey][partnerKey] = partnerNickname.trim();
       data.nicknames[partnerKey] = partnerNickname.trim();
     }
 
     if (targetUser && typeof newName === 'string' && newName.trim()) {
       const tKey = normalizeKey(targetUser);
-      data.viewerNicknames[viewerKey][tKey] = newName.trim();
+      data.nicknames[tKey] = newName.trim();
     }
+
+    // Keep viewerNicknames mirrored so both screens stay identical
+    USER_KEYS.forEach((u) => {
+      const k = normalizeKey(u);
+      data.viewerNicknames[k] = { ...data.nicknames };
+    });
 
     saveData(data);
     io.emit('nicknameUpdated', data.nicknames);
