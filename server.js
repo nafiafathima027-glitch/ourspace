@@ -11,9 +11,9 @@ const io = new Server(server);
 const PORT = process.env.PORT || 3000;
 const DATA_FILE = path.join(__dirname, 'data.json');
 
-// Replace these with your updated lowercase usernames & passwords
+// Replace with your updated lowercase usernames & passwords
 const USERS = {
-  "nafi": "anafi",
+  "nafia": "1234",
   "abdul": "an143"
 };
 
@@ -45,7 +45,7 @@ function getOnlineUsers() {
 function buildDefaultNicknames() {
   const map = {};
   USER_KEYS.forEach((u, idx) => {
-    map[normalizeKey(u)] = idx === 0 ? 'Nafi' : 'Abdul';
+    map[normalizeKey(u)] = idx === 0 ? 'nafi' : 'abdul';
   });
   return map;
 }
@@ -152,38 +152,57 @@ io.on('connection', (socket) => {
   });
 
   socket.on('sendMessage', (msg) => {
-  if (!currentUser || !msg) return;
-  const cleanText = (msg.text || '').trim();
-  const media = msg.media && msg.media.dataUrl ? {
-    name: String(msg.media.name || 'file').slice(0, 120),
-    mimeType: String(msg.media.mimeType || 'application/octet-stream').slice(0, 100),
-    size: Number(msg.media.size || 0),
-    dataUrl: msg.media.dataUrl,
-    oneView: Boolean(msg.media.oneView),
-    viewed: false
-  } : null;
+    if (!currentUser || !msg) return;
+    const cleanText = (msg.text || '').trim();
+    const media = msg.media && msg.media.dataUrl ? {
+      name: String(msg.media.name || 'file').slice(0, 120),
+      mimeType: String(msg.media.mimeType || 'application/octet-stream').slice(0, 100),
+      size: Number(msg.media.size || 0),
+      dataUrl: msg.media.dataUrl,
+      oneView: Boolean(msg.media.oneView),
+      viewed: false
+    } : null;
 
-  if (!cleanText && !media) return;
+    if (!cleanText && !media) return;
 
-  const data = loadData();
-  const newMsg = {
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    sender: currentUser,
-    text: cleanText,
-    media,
-    time: formatISTTime(),
-    seen: false,
-    edited: false,
-    replyTo: msg.replyTo ? {
-      id: msg.replyTo.id,
-      sender: normalizeKey(msg.replyTo.sender),
-      text: msg.replyTo.text
-    } : null
-  };
-  data.messages.push(newMsg);
-  saveData(data);
-  io.emit('newMessage', newMsg);
-});
+    const data = loadData();
+    const newMsg = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      sender: currentUser,
+      text: cleanText,
+      media,
+      time: formatISTTime(),
+      seen: false,
+      edited: false,
+      replyTo: msg.replyTo ? {
+        id: msg.replyTo.id,
+        sender: normalizeKey(msg.replyTo.sender),
+        text: msg.replyTo.text
+      } : null
+    };
+    data.messages.push(newMsg);
+    saveData(data);
+    io.emit('newMessage', newMsg);
+  });
+
+  socket.on('openOneViewMedia', ({ messageId }) => {
+    if (!currentUser || !messageId) return;
+    const data = loadData();
+    const target = data.messages.find(m => m.id === messageId);
+    if (!target || !target.media || !target.media.oneView) return;
+
+    if (normalizeKey(target.sender) !== currentUser) {
+      target.media.viewed = true;
+      target.media.viewedAt = formatISTTime();
+      target.media.dataUrl = null;
+      saveData(data);
+      io.emit('oneViewConsumed', {
+        messageId: target.id,
+        viewedBy: currentUser,
+        viewedAt: target.media.viewedAt
+      });
+    }
+  });
 
   socket.on('editMessage', ({ id, newText }) => {
     if (!currentUser || !id || !newText || !newText.trim()) return;
@@ -249,7 +268,6 @@ io.on('connection', (socket) => {
       data.nicknames[tKey] = newName.trim();
     }
 
-    // Keep viewerNicknames mirrored so both screens stay identical
     USER_KEYS.forEach((u) => {
       const k = normalizeKey(u);
       data.viewerNicknames[k] = { ...data.nicknames };
