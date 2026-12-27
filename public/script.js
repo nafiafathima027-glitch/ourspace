@@ -60,7 +60,7 @@ function getPartnerKey(user) {
 function getDefaultLabel(userKey) {
   const key = normalizeKey(userKey);
   const idx = knownUsers.map(normalizeKey).indexOf(key);
-  return idx === 0 ? 'nafi' : 'abdul';
+  return idx === 0 ? 'Nafi' : 'Abdul';
 }
 
 function getDisplayName(userKey) {
