@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title> Private Space</title>
+  <title>Private Space</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -24,12 +24,17 @@
         <div class="status-line">
           <span id="statusDot" class="dot"></span>
           <span id="statusText">Offline</span>
+          <span class="e2ee-pill">🔒 E2EE</span>
         </div>
       </div>
-      <div class="header-actions">
-        <button id="nicknameBtn" type="button">Nickname</button>
-        <button id="clearBtn" type="button">Clear Chat</button>
-        <button id="logoutBtn" type="button">Logout</button>
+
+      <div class="menu-wrap">
+        <button id="moreMenuBtn" type="button" class="dots-btn" title="More options">⋮</button>
+        <div id="moreMenu" class="dropdown-menu hidden">
+          <button id="nicknameBtn" type="button">Nickname</button>
+          <button id="clearBtn" type="button">Clear Chat</button>
+          <button id="logoutBtn" type="button">Logout</button>
+        </div>
       </div>
     </header>
 
@@ -55,6 +60,20 @@
     <input id="filePicker" type="file" class="hidden" accept="image/*,.pdf,.doc,.docx,.txt,.zip,.mp3,.mp4" />
   </div>
 
+  <!-- Long-Press Delete Modal -->
+  <div id="deleteModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3>Delete Message</h3>
+      <p id="deletePreview" class="modal-sub"></p>
+      <div class="delete-options">
+        <button id="delForMeBtn" type="button" class="secondary-btn">Delete for me</button>
+        <button id="delForEveryoneBtn" type="button" class="danger-btn">Delete for everyone</button>
+        <button id="cancelDelBtn" type="button" class="ghost-btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nickname Modal -->
   <div id="nicknameModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3>Nicknames</h3>
@@ -73,6 +92,7 @@
     </div>
   </div>
 
+  <!-- Media / One-View Viewer Modal -->
   <div id="mediaViewerModal" class="modal-backdrop hidden">
     <div class="modal-card media-modal-card">
       <div class="media-modal-head">
