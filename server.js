@@ -15,7 +15,7 @@ const DATA_FILE = path.join(__dirname, 'data.json');
 
 // Replace with your updated lowercase usernames & passwords
 const USERS = {
-  "nafia": "1234",
+  "nafi": "anafi",
   "abdul": "an143"
 };
 
@@ -47,7 +47,7 @@ function getOnlineUsers() {
 function buildDefaultNicknames() {
   const map = {};
   USER_KEYS.forEach((u, idx) => {
-    map[normalizeKey(u)] = idx === 0 ? 'nafi' : 'abdul';
+    map[normalizeKey(u)] = idx === 0 ? 'Nafi' : 'Abdul';
   });
   return map;
 }
