@@ -124,24 +124,65 @@ body {
   box-shadow: 0 0 10px #ff4fa3;
 }
 
-.header-actions {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
+.e2ee-pill {
+  background: rgba(255, 105, 180, 0.14);
+  border: 1px solid rgba(255, 133, 194, 0.35);
+  color: #ffb8dc;
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 10.5px;
 }
 
-.header-actions button {
+/* 3-Dots Dropdown */
+.menu-wrap {
+  position: relative;
+}
+
+.dots-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid #5c2447;
   background: #211026;
   color: #ffc2e0;
-  border: 1px solid #5c2447;
-  border-radius: 8px;
-  padding: 6px 9px;
-  font-size: 12px;
+  font-size: 20px;
+  line-height: 1;
   cursor: pointer;
 }
 
-.header-actions button:hover {
+.dots-btn:hover {
   background: #331538;
+}
+
+.dropdown-menu {
+  position: absolute;
+  right: 0;
+  top: 44px;
+  min-width: 150px;
+  background: #170c1e;
+  border: 1px solid #63284d;
+  border-radius: 12px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 45;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65);
+}
+
+.dropdown-menu button {
+  background: transparent;
+  border: none;
+  color: #ffd1e8;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.dropdown-menu button:hover {
+  background: #31143b;
 }
 
 .messages {
@@ -157,6 +198,9 @@ body {
   display: flex;
   flex-direction: column;
   max-width: 78%;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .msg-row.mine {
@@ -181,6 +225,12 @@ body {
 .msg-row.mine .bubble {
   background: #4a1234;
   border-color: #b8327a;
+}
+
+.deleted-text {
+  font-style: italic;
+  color: #d6a7c2;
+  font-size: 13px;
 }
 
 .reply-quote {
@@ -417,6 +467,38 @@ body {
   color: #ff85c2;
   font-size: 17px;
   text-align: center;
+}
+
+.modal-sub {
+  font-size: 12.5px;
+  color: #e2b8cf;
+  text-align: center;
+  word-break: break-word;
+}
+
+.delete-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.danger-btn {
+  background: #9d174d;
+  color: #fff;
+  border: 1px solid #f472b6;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ghost-btn {
+  background: transparent;
+  color: #f3c6de;
+  border: 1px solid #471a36;
+  border-radius: 10px;
+  padding: 9px 14px;
+  cursor: pointer;
 }
 
 .modal-label {
